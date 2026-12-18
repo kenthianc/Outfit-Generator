@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Outfit Generator",
+    "slug": "outfit-generator",
+    "scheme": "outfit-generator",
+    "version": "0.1.0",
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.outfitgenerator.personal"
+    },
+    "android": {
+      "package": "com.outfitgenerator.personal",
+      "adaptiveIcon": {
+        "backgroundColor": "#414B35",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

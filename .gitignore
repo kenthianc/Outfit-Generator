@@ -22,6 +22,8 @@ __pycache__/
 # Local development data and media
 local-data/
 uploads/
+output/
+.playwright-cli/
 *.log
 .DS_Store
 Thumbs.db

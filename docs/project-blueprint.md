@@ -230,11 +230,12 @@ Verified on the Windows development machine:
 | Java | Executable available; build compatibility to be checked in Phase 1 |
 | Docker | Executable available; daemon readiness to be checked if local Supabase is used |
 
-Phase 1 will pin the Expo SDK and dependencies, verify Android tooling and boot the prototype. Phase 2 requires a Supabase project for real authentication/storage. Phase 5 requires a selected virtual try-on integration and its credentials if using a hosted provider. iOS validation requires a physical device or appropriate build/testing access.
+Phase 1 initialized Expo SDK 58 and locked dependencies, created the five-tab prototype with a sample wardrobe, and verified the web, Android and iOS bundles plus the backend health endpoint. The SDK's published minimums are Android 7 and iOS 16.4. The Android emulator did not reach an online state; native device validation is pending. Phase 2 requires a Supabase project for real authentication/storage. Phase 5 requires a selected virtual try-on integration and its credentials if using a hosted provider. iOS validation requires a physical device or appropriate build/testing access.
 
 ## 11. References
 
 - [Expo setup and requirements](https://docs.expo.dev/tutorial/create-your-first-app/)
+- [Expo SDK compatibility matrix](https://docs.expo.dev/versions/)
 - [Supabase React Native integration](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native)
 - [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Supabase pricing](https://supabase.com/pricing)
