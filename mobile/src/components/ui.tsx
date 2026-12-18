@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { garments, type Garment, type Outfit } from '../lib/demo';
+import { garments, type Outfit } from '../lib/demo';
 import { usePreview } from '../lib/preview-store';
+import type { ClothingItem } from '../lib/wardrobe';
 
 export const colors = { background: '#F9F7F2', paper: '#FFFFFF', ink: '#252820', muted: '#77786D', line: '#E7E3DA', olive: '#414B35', pale: '#E6E9DD', cream: '#F1ECE2' };
 
@@ -19,16 +20,19 @@ export function Section({ title, action, onPress }: { title: string; action?: st
   return <View style={ui.section}><Text style={ui.sectionTitle}>{title}</Text>{action && <Pressable onPress={onPress} accessibilityRole="button"><Text style={ui.action}>{action}  →</Text></Pressable>}</View>;
 }
 
-export function Button({ label, onPress, icon, secondary = false }: { label: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; secondary?: boolean }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [ui.button, secondary && ui.secondaryButton, pressed && { opacity: 0.75 }]}>{icon && <Ionicons name={icon} size={19} color={secondary ? colors.olive : '#fff'} />}<Text style={[ui.buttonText, secondary && { color: colors.olive }]}>{label}</Text></Pressable>;
+export function Button({ label, onPress, icon, secondary = false, disabled = false }: { label: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; secondary?: boolean; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.button, secondary && ui.secondaryButton, (pressed || disabled) && { opacity: disabled ? 0.5 : 0.75 }]}>{icon && <Ionicons name={icon} size={19} color={secondary ? colors.olive : '#fff'} />}<Text style={[ui.buttonText, secondary && { color: colors.olive }]}>{label}</Text></Pressable>;
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[ui.chip, selected && ui.selectedChip]}><Text style={[ui.chipText, selected && { color: '#fff' }]}>{label}</Text></Pressable>;
 }
 
-export function GarmentCard({ item, onPress }: { item: Garment; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={ui.garmentCard}><Image source={item.image} style={ui.garmentImage} accessibilityLabel={item.name} /><View style={ui.garmentInfo}><Text style={ui.name} numberOfLines={1}>{item.name}</Text><View style={ui.colorRow}><View style={[ui.swatch, { backgroundColor: item.swatch }]} /><Text style={ui.small}>{item.color} · {item.category}</Text></View></View></Pressable>;
+export function ClothingCard({ item, onPress }: { item: ClothingItem; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={ui.garmentCard}>
+    {item.imageUri ? <Image source={{ uri: item.imageUri }} style={ui.garmentImage} resizeMode="contain" accessibilityLabel={item.name} /> : <View style={[ui.garmentImage, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="shirt-outline" size={36} color={colors.muted} /></View>}
+    <View style={ui.garmentInfo}><Text style={ui.name} numberOfLines={1}>{item.name}</Text><View style={ui.colorRow}><View style={[ui.swatch, { backgroundColor: item.swatch }]} /><Text style={ui.small}>{item.color || 'Color pending'} · {item.category}</Text></View>{item.image_status !== 'ready' && <Text style={ui.small}>{item.image_status === 'uploading' ? 'Upload incomplete' : item.image_status === 'failed' ? 'Processing failed' : item.image_status}</Text>}</View>
+  </Pressable>;
 }
 
 export function OutfitCard({ outfit }: { outfit: Outfit }) {

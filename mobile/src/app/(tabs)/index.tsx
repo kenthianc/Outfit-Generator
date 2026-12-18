@@ -1,13 +1,15 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, colors, GarmentCard, Screen, Section, ui } from '../components/ui';
-import { garments, outfitCover } from '../lib/demo';
-import { usePreview } from '../lib/preview-store';
+import { Button, colors, ClothingCard, Screen, Section, ui } from '../../components/ui';
+import { outfitCover } from '../../lib/demo';
+import { usePreview } from '../../lib/preview-store';
+import { useWardrobe } from '../../lib/wardrobe';
 
 export default function Home() {
   const router = useRouter();
   const { favorites, planned } = usePreview();
+  const { items } = useWardrobe();
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return <Screen>
@@ -15,13 +17,12 @@ export default function Home() {
     <View style={{ gap: 7 }}><Text style={ui.eyebrow}>{date.toUpperCase()}</Text><Text style={ui.title}>Good looks start here.</Text><Text style={ui.body}>Make more of the clothes you already own.</Text></View>
     <View style={s.hero}><Image source={outfitCover} style={s.heroImage} accessibilityLabel="Ivory tee, olive trousers and white sneakers" /><View style={s.heroContent}><Text style={s.heroLabel}>TODAY’S LOOK · SAMPLE</Text><Text style={s.heroTitle}>The everyday edit</Text><Text style={s.heroBody}>Easy layers, earthy tones, everyday confidence.</Text><Button label="Explore outfit studio" icon="sparkles-outline" onPress={() => router.push('/studio')} /></View></View>
     <View style={s.stats}>{[
-      { label: 'Wardrobe items', value: garments.length, open: () => router.push('/wardrobe') },
+      { label: 'Wardrobe items', value: items.length, open: () => router.push('/wardrobe') },
       { label: 'Saved looks', value: favorites.length, open: () => router.push({ pathname: '/studio', params: { mode: 'Saved' } }) },
       { label: 'Planned', value: Object.keys(planned).length, open: () => router.push('/planner') },
     ].map(stat => <Pressable key={stat.label} accessibilityRole="button" onPress={stat.open} style={s.stat}><Text style={s.statNumber}>{stat.value}</Text><Text style={ui.small}>{stat.label}</Text></Pressable>)}</View>
     <Section title="From your wardrobe" action="View all" onPress={() => router.push('/wardrobe')} />
-    <View style={s.grid}>{garments.slice(0, 2).map(item => <View key={item.id} style={{ flex: 1 }}><GarmentCard item={item} onPress={() => router.push({ pathname: '/wardrobe', params: { item: item.id } })} /></View>)}</View>
-    <Text style={ui.small}>Prototype · Sample wardrobe</Text>
+    {items.length ? <View style={s.grid}>{items.slice(0, 2).map(item => <View key={item.id} style={{ flex: 1 }}><ClothingCard item={item} onPress={() => router.push({ pathname: '/wardrobe', params: { item: item.id } })} /></View>)}</View> : <View style={ui.panel}><Text style={ui.body}>Add clothing photos to start building your digital wardrobe.</Text><Button label="Open wardrobe" secondary onPress={() => router.push('/wardrobe')} /></View>}
   </Screen>;
 }
 

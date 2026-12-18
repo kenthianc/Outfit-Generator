@@ -1,24 +1,23 @@
-import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, View } from 'react-native';
 import { colors } from '../components/ui';
-import { PreviewProvider } from '../lib/preview-store';
+import { AuthProvider, useAuth } from '../lib/auth';
 
-export default function Layout() {
-  return <PreviewProvider><StatusBar style="dark" /><Tabs screenOptions={{
-    headerShown: false,
-    tabBarActiveTintColor: colors.olive,
-    tabBarInactiveTintColor: colors.muted,
-    tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.line },
-    tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
-    sceneStyle: { backgroundColor: colors.background },
-  }}>
-    <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ focused, size }) => <Ionicons name="home-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-    <Tabs.Screen name="wardrobe" options={{ title: 'Wardrobe', tabBarIcon: ({ focused, size }) => <Ionicons name="shirt-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-    <Tabs.Screen name="studio" options={{ title: 'Studio', tabBarIcon: ({ focused, size }) => <Ionicons name="sparkles-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-    <Tabs.Screen name="planner" options={{ title: 'Planner', tabBarIcon: ({ focused, size }) => <Ionicons name="calendar-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-    <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ focused, size }) => <Ionicons name="person-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-  </Tabs></PreviewProvider>;
+function Navigation() {
+  const { session, loading, recovering } = useAuth();
+  if (loading) return <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.olive} size="large" /></View>;
+
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack.Protected guard={Boolean(session) && !recovering}>
+      <Stack.Screen name="(tabs)" />
+    </Stack.Protected>
+    <Stack.Protected guard={!session || recovering}>
+      <Stack.Screen name="sign-in" />
+    </Stack.Protected>
+  </Stack>;
 }
 
-
+export default function Layout() {
+  return <AuthProvider><StatusBar style="dark" /><Navigation /></AuthProvider>;
+}

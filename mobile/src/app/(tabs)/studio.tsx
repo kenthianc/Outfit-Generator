@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Chip, colors, Header, OutfitCard, Screen, Section, ui } from '../components/ui';
-import { occasions, outfits, styles } from '../lib/demo';
-import { usePreview } from '../lib/preview-store';
+import { Button, Chip, colors, Header, OutfitCard, Screen, Section, ui } from '../../components/ui';
+import { occasions, outfits, styles } from '../../lib/demo';
+import { usePreview } from '../../lib/preview-store';
 
 const modes = ['Generate', 'Saved', 'Try on'] as const;
 

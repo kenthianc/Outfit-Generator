@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, colors, Header, OutfitCard, Screen, Section, ui } from '../components/ui';
-import { outfits } from '../lib/demo';
-import { usePreview } from '../lib/preview-store';
+import { Button, colors, Header, OutfitCard, Screen, Section, ui } from '../../components/ui';
+import { outfits } from '../../lib/demo';
+import { usePreview } from '../../lib/preview-store';
 import { useRouter } from 'expo-router';
 
 function localDateKey(date: Date) {

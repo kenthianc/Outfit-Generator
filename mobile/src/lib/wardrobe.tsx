@@ -1,0 +1,166 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { supabase } from './supabase';
+import { useAuth } from './auth';
+
+export const clothingCategories = ['Tops', 'Bottoms', 'Shoes', 'Outerwear', 'Accessories', 'Formalwear', 'One-piece', 'Uncategorized'] as const;
+export type ClothingCategory = typeof clothingCategories[number];
+export type ClothingFields = { name: string; category: ClothingCategory; color: string; swatch: string; brand: string; size: string; material: string; styles: string[]; occasions: string[] };
+export type ClothingItem = ClothingFields & {
+  id: string; user_id: string; image_status: 'uploading' | 'pending' | 'processing' | 'ready' | 'failed' | 'deleting';
+  original_image_path: string; processed_image_path: string; thumbnail_path: string; processing_error: string | null;
+  processing_started_at: string | null; created_at: string; imageUri?: string; originalUri?: string; processedUri?: string;
+};
+
+export const emptyFields: ClothingFields = { name: '', category: 'Uncategorized', color: '', swatch: '#858585', brand: '', size: '', material: '', styles: [], occasions: [] };
+const bucket = 'wardrobe';
+
+function client() {
+  if (!supabase) throw new Error('Supabase is unavailable.');
+  return supabase;
+}
+
+export function newClothingId() { return randomUUID(); }
+
+async function imageBytes(asset: ImagePickerAsset) {
+  const context = ImageManipulator.manipulate(asset.uri);
+  if (Math.max(asset.width, asset.height) > 1200) context.resize(asset.width >= asset.height ? { width: 1200 } : { height: 1200 });
+  const rendered = await context.renderAsync();
+  try {
+    const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
+    const bytes = Platform.OS === 'web' ? await (await fetch(result.uri)).arrayBuffer() : await new File(result.uri).arrayBuffer();
+    if (bytes.byteLength > 6 * 1024 * 1024) throw new Error('Choose a photo smaller than 6 MB.');
+    return bytes;
+  } finally {
+    rendered.release();
+    context.release();
+  }
+}
+
+async function fetchItems(userId: string): Promise<ClothingItem[]> {
+  const rows: ClothingItem[] = [];
+  const pageSize = 100;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await client().from('clothing_items').select('*').eq('user_id', userId).eq('ownership', 'owned').order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data as ClothingItem[]);
+    if (data.length < pageSize) break;
+  }
+  const paths = rows.flatMap(item => item.image_status === 'ready' ? [item.original_image_path, item.processed_image_path, item.thumbnail_path] : item.image_status === 'uploading' || item.image_status === 'deleting' ? [] : [item.original_image_path]);
+  const signed = new Map<string, string>();
+  for (let start = 0; start < paths.length; start += 100) {
+    const { data, error } = await client().storage.from(bucket).createSignedUrls(paths.slice(start, start + 100), 3600);
+    if (error) throw error;
+    for (const entry of data ?? []) if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
+  }
+  return rows.map(item => ({ ...item, originalUri: signed.get(item.original_image_path), processedUri: signed.get(item.processed_image_path), imageUri: signed.get(item.thumbnail_path) ?? signed.get(item.original_image_path) }));
+}
+
+async function uploadPhoto(item: ClothingItem, asset: ImagePickerAsset) {
+  const bytes = await imageBytes(asset);
+  const { error } = await client().storage.from(bucket).upload(item.original_image_path, bytes, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw error;
+  const { error: stateError } = await client().from('clothing_items').update({ image_status: 'pending', processing_error: null }).eq('id', item.id).eq('image_status', 'uploading').select('id').single();
+  if (stateError) throw stateError;
+}
+
+async function processPhoto(id: string) {
+  const { data: { session }, error } = await client().auth.getSession();
+  if (error || !session) throw new Error('Sign in to process your photo.');
+  const api = process.env.EXPO_PUBLIC_API_URL;
+  if (!api) throw new Error('Image processing service is not configured.');
+  const response = await fetch(`${api}/v1/wardrobe/${id}/process`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.detail ?? 'Processing failed. Try again.');
+}
+
+export async function deleteClothing(item: Pick<ClothingItem, 'id' | 'original_image_path' | 'processed_image_path' | 'thumbnail_path'>) {
+  const { error: markError } = await client().from('clothing_items').update({ image_status: 'deleting', processing_token: null }).eq('id', item.id).select('id').single();
+  if (markError) throw markError;
+  const { error: storageError } = await client().storage.from(bucket).remove([item.original_image_path, item.processed_image_path, item.thumbnail_path]);
+  if (storageError) throw storageError;
+  const { error } = await client().from('clothing_items').delete().eq('id', item.id).select('id').single();
+  if (error) throw error;
+}
+
+export async function deleteWardrobeForAccount(userId: string) {
+  const { data, error } = await client().from('clothing_items').select('id, original_image_path, processed_image_path, thumbnail_path').eq('user_id', userId);
+  if (error) throw error;
+  for (const item of data) await deleteClothing(item);
+}
+
+type WardrobeContextValue = {
+  items: ClothingItem[]; loading: boolean; error: string; refresh: () => Promise<void>;
+  save: (id: string, fields: ClothingFields, asset?: ImagePickerAsset) => Promise<void>;
+  retry: (id: string) => Promise<void>; remove: (item: ClothingItem) => Promise<void>;
+};
+const WardrobeContext = createContext<WardrobeContextValue | null>(null);
+
+export function WardrobeProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const [items, setItems] = useState<ClothingItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    try { setItems(await fetchItems(userId)); setError(''); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.'); }
+    finally { setLoading(false); }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void fetchItems(userId).then(result => { if (active) { setItems(result); setError(''); } })
+      .catch(failure => { if (active) setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [userId]);
+  const processing = items.some(item => item.image_status === 'processing');
+  useEffect(() => {
+    if (!processing) return;
+    const timer = setInterval(() => { void refresh(); }, 5000);
+    return () => clearInterval(timer);
+  }, [processing, refresh]);
+
+  async function retry(id: string) {
+    try { await processPhoto(id); }
+    finally { await refresh(); }
+  }
+
+  async function save(id: string, fields: ClothingFields, asset?: ImagePickerAsset) {
+    if (!userId) throw new Error('Sign in before saving an item.');
+    const { data: existing, error: readError } = await client().from('clothing_items').select('*').eq('id', id).maybeSingle();
+    if (readError) throw readError;
+    const { data, error: saveError } = existing
+      ? await client().from('clothing_items').update(fields).eq('id', id).select('*').single()
+      : await client().from('clothing_items').insert({ ...fields, id, user_id: userId }).select('*').single();
+    if (saveError) throw saveError;
+    try {
+      if (data.image_status === 'uploading') {
+        if (!asset) throw new Error('Choose a photo to finish uploading this item.');
+        await uploadPhoto(data as ClothingItem, asset);
+        await refresh();
+        await retry(id);
+      }
+    } finally { await refresh(); }
+  }
+
+  async function remove(item: ClothingItem) {
+    try { await deleteClothing(item); }
+    finally { await refresh(); }
+  }
+
+  return <WardrobeContext.Provider value={{ items, loading, error, refresh, save, retry, remove }}>{children}</WardrobeContext.Provider>;
+}
+
+export function useWardrobe() {
+  const context = useContext(WardrobeContext);
+  if (!context) throw new Error('WardrobeProvider is missing');
+  return context;
+}

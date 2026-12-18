@@ -3,10 +3,16 @@
     "name": "Outfit Generator",
     "slug": "outfit-generator",
     "scheme": "outfit-generator",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      ["expo-image-picker", {
+        "photosPermission": "Allow Outfit Generator to choose clothing photos for your private wardrobe.",
+        "cameraPermission": "Allow Outfit Generator to take clothing photos.",
+        "microphonePermission": false
+      }]
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",

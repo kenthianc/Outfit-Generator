@@ -153,14 +153,13 @@ Supabase supplies standard CRUD for the user-owned tables. Versioned FastAPI end
 | Method and route | Purpose | Phase |
 |---|---|---|
 | GET /health | Service health | 1 |
-| POST /v1/wardrobe/{id}/process | Queue background removal and automatic metadata | 3 |
-| GET /v1/jobs/{id} | Fetch current job state | 3 |
-| POST /v1/jobs/{id}/retry | Retry an eligible failed job | 3 |
+| POST /v1/wardrobe/{id}/process | Claim and process a wardrobe photo, including retry of eligible failed or stale processing | 3 |
+| Supabase `clothing_items.image_status` | Persist and retrieve wardrobe processing state (general-purpose image jobs follow in Phase 5) | 3 |
 | POST /v1/outfits/generate | Generate ranked outfits from authenticated wardrobe and filters | 4 |
 | POST /v1/try-on | Queue a preview with personal photo and garment or outfit IDs | 5 |
 | POST /v1/shopping/compare | Assess a prospective item against owned garments | 6, 9 |
 | POST /v1/stylist | Get styling advice grounded in owned clothes and feedback | 7 |
-| DELETE /v1/account | Initiate verified account/data deletion | 2 |
+| Supabase RPC `delete_my_account` | Delete the authenticated account and its profile; future phases extend storage cleanup | 2 |
 
 Use validated JSON schemas, meaningful HTTP status codes, structured errors and consistent timestamps. Long-running requests return a job ID and status. Provider submissions use a client request key to avoid accidental duplicate generation when the network fails.
 
