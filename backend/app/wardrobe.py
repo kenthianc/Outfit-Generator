@@ -15,11 +15,11 @@ logger = logging.getLogger(__name__)
 
 def supabase_client(authorization: str | None) -> httpx.Client:
     if not authorization or not authorization.startswith('Bearer '):
-        raise HTTPException(401, 'Sign in before processing clothing.')
+        raise HTTPException(401, 'Sign in to access your wardrobe.')
     url = os.environ.get('SUPABASE_URL')
     key = os.environ.get('SUPABASE_PUBLISHABLE_KEY')
     if not url or not key:
-        raise HTTPException(503, 'Image service is not configured.')
+        raise HTTPException(503, 'The wardrobe service is not configured.')
     return httpx.Client(base_url=url, headers={'apikey': key, 'Authorization': authorization}, timeout=30)
 
 

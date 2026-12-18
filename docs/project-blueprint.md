@@ -110,8 +110,8 @@ The following logical schema is the starting point for versioned migrations in t
 |---|---|---|
 | profiles | user_id (PK), display_name, size_preferences, preferred_styles, preferred_colors, timezone, created_at, updated_at | 2 |
 | clothing_items | id, user_id, name, ownership (owned/prospective), category, color, secondary_colors, brand, size, material, styles, occasions, original_image_path, processed_image_path, thumbnail_path, product_url, price, currency, archived_at | 3, 6 |
-| outfits | id, user_id, name, occasion, style, rationale, favorite, archived_at, created_at | 4 |
-| outfit_items | outfit_id, clothing_item_id, user_id, slot, item_snapshot | 4 |
+| outfits | id, user_id, signature, name, occasion, style, rationale, favorite, created_at | 4 |
+| outfit_items | outfit_id, clothing_item_id (nullable when deleted), user_id, slot, position, item_snapshot | 4 |
 | personal_photos | id, user_id, image_path, created_at | 5 |
 | image_jobs | id, user_id, kind, target_id, status, idempotency_key, attempt_count, provider_job_id, error_code, created_at, updated_at | 3, 5 |
 | try_on_results | id, user_id, personal_photo_id, outfit_id (optional), job_id, input_item_ids, result_image_path, saved, created_at | 5 |
@@ -155,7 +155,8 @@ Supabase supplies standard CRUD for the user-owned tables. Versioned FastAPI end
 | GET /health | Service health | 1 |
 | POST /v1/wardrobe/{id}/process | Claim and process a wardrobe photo, including retry of eligible failed or stale processing | 3 |
 | Supabase `clothing_items.image_status` | Persist and retrieve wardrobe processing state (general-purpose image jobs follow in Phase 5) | 3 |
-| POST /v1/outfits/generate | Generate ranked outfits from authenticated wardrobe and filters | 4 |
+| POST /v1/outfits/generate | Generate ranked outfits from authenticated wardrobe, filters and previously returned signatures | 4 |
+| Supabase RPC `save_outfit` | Atomically save a deduplicated owned-garment combination and its snapshot metadata | 4 |
 | POST /v1/try-on | Queue a preview with personal photo and garment or outfit IDs | 5 |
 | POST /v1/shopping/compare | Assess a prospective item against owned garments | 6, 9 |
 | POST /v1/stylist | Get styling advice grounded in owned clothes and feedback | 7 |

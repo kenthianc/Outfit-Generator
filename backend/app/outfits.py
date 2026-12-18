@@ -1,0 +1,50 @@
+from typing import Literal
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from .outfit_engine import rank_outfits
+from .wardrobe import supabase_client
+
+
+router = APIRouter(prefix='/v1/outfits', tags=['outfits'])
+
+
+class GenerateRequest(BaseModel):
+    style: Literal['Casual', 'Smart casual', 'Minimalist', 'Streetwear', 'Old money', 'Formal', 'Business casual', 'Sporty'] | None = None
+    occasion: Literal['Everyday', 'Dinner', 'Weekend', 'Work', 'Event'] | None = None
+    limit: int = Field(default=6, ge=1, le=8)
+    exclude: list[str] = Field(default_factory=list, max_length=100)
+
+
+@router.post('/generate')
+def generate(request: GenerateRequest, authorization: str | None = Header(default=None)):
+    with supabase_client(authorization) as client:
+        try:
+            user = client.get('/auth/v1/user')
+            if user.status_code != 200:
+                raise HTTPException(401, 'Your session has expired.')
+            user_id = user.json()['id']
+            profile_response = client.get('/rest/v1/profiles', params={'user_id': f'eq.{user_id}', 'select': 'preferred_styles,preferred_colors'})
+            profile_response.raise_for_status()
+            profile = next(iter(profile_response.json()), {})
+            items = []
+            offset = 0
+            page_size = 200
+            while True:
+                response = client.get('/rest/v1/clothing_items', params={
+                    'user_id': f'eq.{user_id}', 'ownership': 'eq.owned',
+                    'image_status': 'in.(pending,processing,ready,failed)', 'category': 'neq.Uncategorized',
+                    'select': 'id,name,category,color,swatch,styles,occasions,image_status',
+                    'order': 'id', 'limit': page_size, 'offset': offset,
+                })
+                response.raise_for_status()
+                page = response.json()
+                items.extend(page)
+                if len(page) < page_size:
+                    break
+                offset += page_size
+        except httpx.HTTPError as failure:
+            raise HTTPException(503, 'Unable to load your wardrobe. Try again.') from failure
+        return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude)

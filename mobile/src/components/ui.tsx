@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { garments, type Outfit } from '../lib/demo';
-import { usePreview } from '../lib/preview-store';
-import type { ClothingItem } from '../lib/wardrobe';
+import { useOutfits, type Outfit, type SavedOutfit } from '../lib/outfits';
+import { useWardrobe, type ClothingItem } from '../lib/wardrobe';
 
 export const colors = { background: '#F9F7F2', paper: '#FFFFFF', ink: '#252820', muted: '#77786D', line: '#E7E3DA', olive: '#414B35', pale: '#E6E9DD', cream: '#F1ECE2' };
 
@@ -35,10 +34,32 @@ export function ClothingCard({ item, onPress }: { item: ClothingItem; onPress: (
   </Pressable>;
 }
 
-export function OutfitCard({ outfit }: { outfit: Outfit }) {
-  const { favorites, toggleFavorite } = usePreview();
-  const selected = favorites.includes(outfit.id);
-  return <View style={ui.outfitCard}><View style={ui.outfitImages}>{outfit.items.map(id => { const garment = garments.find(item => item.id === id); return garment && <Image key={id} source={garment.image} style={ui.outfitPiece} accessibilityLabel={garment.name} />; })}</View><View style={ui.outfitBottom}><View style={{ flex: 1 }}><Text style={ui.small}>{outfit.style.toUpperCase()} · {outfit.occasion.toUpperCase()}</Text><Text style={ui.cardTitle}>{outfit.name}</Text><Text style={ui.body}>{outfit.description}</Text></View><Pressable accessibilityLabel={selected ? 'Remove from favorites' : 'Save outfit'} accessibilityRole="button" onPress={() => toggleFavorite(outfit.id)} style={ui.iconButton}><Ionicons name={selected ? 'heart' : 'heart-outline'} color={colors.olive} size={24} /></Pressable></View></View>;
+export function OutfitCard({ outfit, onDelete }: { outfit: Outfit; onDelete?: (outfit: SavedOutfit) => void }) {
+  const { saved, save, toggleFavorite } = useOutfits();
+  const { items } = useWardrobe();
+  const existing = saved.find(item => item.signature === outfit.signature);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function act(action: () => Promise<void>) {
+    setBusy(true); setError('');
+    try { await action(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to update this outfit.'); }
+    finally { setBusy(false); }
+  }
+  return <View style={ui.outfitCard}>
+    <View style={ui.outfitImages}>{outfit.items.map(piece => {
+      const garment = items.find(item => item.id === piece.id && item.image_status !== 'deleting');
+      return <View key={piece.id} style={[ui.outfitPiece, { flexBasis: outfit.items.length < 3 ? '50%' : '33.333%' }]}>
+        {garment?.imageUri ? <Image source={{ uri: garment.imageUri }} style={ui.pieceImage} resizeMode="contain" accessibilityLabel={piece.name} /> : <View style={[ui.pieceImage, { justifyContent: 'center', alignItems: 'center' }]}><Ionicons name="shirt-outline" color={colors.muted} size={30} /></View>}
+        <Text style={ui.pieceName} numberOfLines={1}>{garment?.name ?? piece.name}</Text>
+        <Text style={ui.small} numberOfLines={1}>{piece.removed || !garment ? 'Unavailable' : garment.category}</Text>
+      </View>;
+    })}</View>
+    <View style={ui.outfitBottom}><View style={{ flex: 1, gap: 6 }}><Text style={ui.small}>{outfit.style.toUpperCase()} · {outfit.occasion.toUpperCase()}</Text><Text style={ui.cardTitle}>{outfit.name}</Text><Text style={ui.body}>{outfit.rationale}</Text>{outfit.missing.length > 0 && <Text style={ui.small}>Complete with: {outfit.missing.join(', ')}</Text>}{error ? <Text accessibilityLiveRegion="polite" style={{ color: '#A33B30', fontSize: 13 }}>{error}</Text> : null}
+      {!existing && <Button label={busy ? 'Saving…' : 'Save outfit'} secondary disabled={busy} onPress={() => act(() => save(outfit))} icon="bookmark-outline" />}
+      {existing && <View style={ui.section}><Text style={ui.small}>Saved to your looks</Text>{onDelete && <Pressable accessibilityRole="button" onPress={() => onDelete(existing)} disabled={busy}><Text style={{ color: '#A33B30', fontSize: 13 }}>Delete</Text></Pressable>}</View>}
+    </View><Pressable accessibilityLabel={existing?.favorite ? 'Remove from favorites' : 'Add to favorites'} accessibilityRole="button" accessibilityState={{ selected: Boolean(existing?.favorite), disabled: busy }} disabled={busy} onPress={() => act(() => toggleFavorite(outfit))} style={ui.iconButton}><Ionicons name={existing?.favorite ? 'heart' : 'heart-outline'} color={colors.olive} size={24} /></Pressable></View>
+  </View>;
 }
 
 export const ui = StyleSheet.create({
@@ -65,8 +86,10 @@ export const ui = StyleSheet.create({
   colorRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   swatch: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: '#D0CCC4' },
   outfitCard: { overflow: 'hidden', backgroundColor: colors.paper, borderRadius: 17, borderWidth: 1, borderColor: colors.line },
-  outfitImages: { flexDirection: 'row', gap: 1, backgroundColor: colors.cream },
-  outfitPiece: { flex: 1, width: 0, aspectRatio: 0.85 },
+  outfitImages: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: colors.cream, padding: 6 },
+  outfitPiece: { padding: 5, gap: 3 },
+  pieceImage: { width: '100%', aspectRatio: 0.95, backgroundColor: '#E8E3D9', borderRadius: 9 },
+  pieceName: { fontSize: 11, fontWeight: '600', color: colors.ink },
   outfitBottom: { padding: 16, flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
   cardTitle: { fontSize: 21, color: colors.ink, fontFamily: 'serif', marginVertical: 4 },
   iconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pale, borderRadius: 22 },

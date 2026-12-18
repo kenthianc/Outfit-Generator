@@ -4,9 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .wardrobe import router as wardrobe_router
+from .outfits import router as outfits_router
 
 
-app = FastAPI(title="Outfit Generator", version="0.3.0")
+app = FastAPI(title="Outfit Generator", version="0.4.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv('MOBILE_WEB_ORIGINS', 'http://localhost:8081,http://127.0.0.1:8081').split(',')],
@@ -14,6 +15,7 @@ app.add_middleware(
     allow_headers=['Authorization', 'Content-Type'],
 )
 app.include_router(wardrobe_router)
+app.include_router(outfits_router)
 
 
 @app.get("/health")

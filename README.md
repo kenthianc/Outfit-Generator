@@ -4,7 +4,7 @@ A personal AI-powered mobile wardrobe, outfit stylist, virtual fitting room, out
 
 ## Development status
 
-Phase 3 complete in local development: digital wardrobe (v0.3.0). Real clothing photos and details are saved to each user's private Supabase wardrobe. Local AI processing removes backgrounds and suggests categories and colors. The outfit studio still uses clearly labeled sample looks until Phase 4.
+Phase 4 complete in local development: outfit generation MVP (v0.4.0). The application uses each user's real wardrobe to generate ranked outfit combinations, with style and occasion filters, color matching, profile preferences, alternate combinations and persistent saved outfits and favorites.
 
 - [Project blueprint and development checklist](docs/project-blueprint.md)
 
@@ -90,3 +90,14 @@ Sample clothing imagery lives in `mobile/assets/wardrobe/`. Created using built-
 - Mobile-sized browser verification passed gallery selection, upload, transparent background preview, automatic Bottoms/Olive tags, original versus processed preview, edit, reload, category filtering and brand search.
 - Local model tests recognized the broad categories of the five catalog sample photos. This is an initial smoke test; accuracy on personal clothing photos needs broader evaluation.
 - ESLint, TypeScript, and web/Android/iOS bundle exports passed. Hosted deployment and native camera/device testing are pending.
+
+## Phase 4 outfit generation
+
+- The backend reads only the authenticated user's clothing and preferences. The rule-based engine forms valid combinations with a top and bottom, a one-piece outfit, or a top and suit set. Suitable owned shoes, outerwear and accessories complete available looks; missing footwear is explicitly identified.
+- Style and occasion filters respect explicit item tags. Untagged clothing may be matched using name/category cues, while color harmony uses the garment's named color and extracted swatch. Profile colors and style preferences influence ranking.
+- Results are ranked using compatibility, harmonized colors, matching preferences and completeness. Alternatives exclude previously returned compositions. The bounded search considers up to 18 ranked pieces per clothing category, with no paid AI calls.
+- Saved outfits and favorites persist in Supabase. Saving the same collection of garment IDs is idempotent. A user-scoped RPC saves the outfit and its links atomically. A deleted garment's saved metadata remains available with an unavailable-image state, and deleting an outfit removes its links.
+- The Home screen features a planned or saved real look and counts actual saved outfits. The planner preview can assign those looks to dates in the current session; persistent calendar scheduling and wear tracking are Phase 8.
+- Verified filters, missing-item handling, alternate generation, no fabricated garment IDs, idempotent save, favorite updates, saved-item snapshot retention, deletion and cross-user isolation through local API tests. The bounded search ranked a 200-item test collection in about 0.58 seconds on the development machine.
+- Mobile-sized browser verification passed real wardrobe generation, style and occasion filtering, saving, adding a favorite, restoring saved results after reload, assigning an outfit in the planner preview, showing that planned outfit on Home, and deleting a saved look with its planner assignment.
+- ESLint, TypeScript, and web/Android/iOS bundle exports passed. Native-device testing and hosted deployment are pending.

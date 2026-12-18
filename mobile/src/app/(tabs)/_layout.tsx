@@ -2,11 +2,13 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from '../../components/ui';
-import { PreviewProvider } from '../../lib/preview-store';
+import { OutfitsProvider } from '../../lib/outfits';
 import { WardrobeProvider } from '../../lib/wardrobe';
+import { useAuth } from '../../lib/auth';
 
 export default function Layout() {
-  return <PreviewProvider><WardrobeProvider><StatusBar style="dark" /><Tabs screenOptions={{
+  const { session } = useAuth();
+  return <OutfitsProvider key={session?.user.id}><WardrobeProvider><StatusBar style="dark" /><Tabs screenOptions={{
     headerShown: false,
     tabBarActiveTintColor: colors.olive,
     tabBarInactiveTintColor: colors.muted,
@@ -19,7 +21,7 @@ export default function Layout() {
     <Tabs.Screen name="studio" options={{ title: 'Studio', tabBarIcon: ({ focused, size }) => <Ionicons name="sparkles-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
     <Tabs.Screen name="planner" options={{ title: 'Planner', tabBarIcon: ({ focused, size }) => <Ionicons name="calendar-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
     <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ focused, size }) => <Ionicons name="person-outline" color={focused ? colors.olive : colors.muted} size={size} /> }} />
-  </Tabs></WardrobeProvider></PreviewProvider>;
+  </Tabs></WardrobeProvider></OutfitsProvider>;
 }
 
 
