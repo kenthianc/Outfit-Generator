@@ -1,0 +1,27 @@
+# Local environments and credentials
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+*.jks
+*.keystore
+
+# JavaScript and Expo
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local development data and media
+local-data/
+uploads/
+*.log
+.DS_Store
+Thumbs.db
