@@ -22,6 +22,11 @@ class GenerateRequest(BaseModel):
 
 @router.post('/generate')
 def generate(request: GenerateRequest, authorization: str | None = Header(default=None)):
+    items, profile, feedback = load_context(authorization, request.prospective_id)
+    return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude, str(request.prospective_id) if request.prospective_id else None, feedback)
+
+
+def load_context(authorization, prospective_id=None):
     with supabase_client(authorization) as client:
         try:
             user = client.get('/auth/v1/user')
@@ -47,9 +52,29 @@ def generate(request: GenerateRequest, authorization: str | None = Header(defaul
                 if len(page) < page_size:
                     break
                 offset += page_size
-            if request.prospective_id:
+            feedback = []
+            for table, select, filters in (
+                ('outfit_feedback', 'signature,item_ids,reaction', {}),
+                ('outfits', 'signature', {'favorite': 'eq.true'}),
+            ):
+                offset = 0
+                while True:
+                    response = client.get(f'/rest/v1/{table}', params={
+                        'user_id': f'eq.{user_id}', 'select': select, **filters,
+                        'order': 'signature', 'limit': page_size, 'offset': offset,
+                    })
+                    response.raise_for_status()
+                    page = response.json()
+                    if table == 'outfits':
+                        feedback.extend({'signature': row['signature'], 'item_ids': row['signature'].split(','), 'reaction': 'favorite'} for row in page)
+                    else:
+                        feedback.extend(page)
+                    if len(page) < page_size:
+                        break
+                    offset += page_size
+            if prospective_id:
                 product = client.get('/rest/v1/clothing_items', params={
-                    'id': f'eq.{request.prospective_id}', 'user_id': f'eq.{user_id}',
+                    'id': f'eq.{prospective_id}', 'user_id': f'eq.{user_id}',
                     'ownership': 'eq.prospective', 'image_status': 'in.(pending,processing,ready,failed)',
                     'category': 'neq.Uncategorized',
                     'select': 'id,name,category,color,swatch,styles,occasions,image_status',
@@ -60,4 +85,4 @@ def generate(request: GenerateRequest, authorization: str | None = Header(defaul
                 items.extend(product.json())
         except httpx.HTTPError as failure:
             raise HTTPException(503, 'Unable to load your wardrobe. Try again.') from failure
-        return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude, str(request.prospective_id) if request.prospective_id else None)
+        return items, profile, feedback

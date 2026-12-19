@@ -96,9 +96,26 @@ def suit_set(item):
     return item['category'] == 'Formalwear' and any(word in name for word in ('suit', 'tuxedo')) and not any(word in name for word in ('jacket', 'blazer', 'trouser', 'pants'))
 
 
-def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(), required_id=None):
+def feedback_weights(feedback):
+    # Explicit reactions take precedence over favorites for the same composition.
+    reactions = {row['signature']: row for row in feedback if row['reaction'] == 'favorite'}
+    reactions.update((row['signature'], row) for row in feedback if row['reaction'] != 'favorite')
+    totals = Counter()
+    counts = Counter()
+    exact = {}
+    for signature, row in reactions.items():
+        value = {'like': 1.0, 'dislike': -1.0, 'favorite': 0.5}[row['reaction']]
+        exact[signature] = value * 2.0
+        for item_id in row['item_ids']:
+            totals[item_id] += value
+            counts[item_id] += 1
+    return {item_id: 1.5 * total / (counts[item_id] + 2) for item_id, total in totals.items()}, exact
+
+
+def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(), required_id=None, feedback=()):
     eligible = [item for item in items if matches(item, style, occasion)]
-    scores = {item['id']: garment_score(item, style, occasion, profile) for item in eligible}
+    learned, exact = feedback_weights(feedback)
+    scores = {item['id']: garment_score(item, style, occasion, profile) + learned.get(item['id'], 0) for item in eligible}
     def slot(category):
         return sorted((item for item in eligible if item['category'] == category), key=lambda item: (item['id'] != required_id, -scores[item['id']], item['id']))[:SLOT_LIMIT]
 
@@ -140,7 +157,7 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(),
                     if required_id and (len(pieces) < 2 or not any(item['id'] == required_id for item in pieces)):
                         continue
                     if signature not in excluded:
-                        candidates[signature] = (rank(pieces), pieces)
+                        candidates[signature] = (rank(pieces) + exact.get(signature, 0), pieces)
 
     selected = []
     while candidates and len(selected) < limit:
@@ -155,13 +172,13 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(),
         selected.append((signature, pieces, {item['id'] for item in pieces}))
 
     return {
-        'results': [describe(signature, pieces, profile, style, occasion) for signature, pieces, _ in selected],
+        'results': [describe(signature, pieces, profile, style, occasion, learned, exact) for signature, pieces, _ in selected],
         'has_more': bool(candidates),
         'message': ('No compatible owned pieces form a complete look with this wishlist item. Try changing the filters or adding clothing.' if required_id else 'No more combinations match these filters.') if not selected else None,
     }
 
 
-def describe(signature, pieces, profile, style, occasion):
+def describe(signature, pieces, profile, style, occasion, learned=None, exact=None):
     def choose_label(options, field, preferences=()):
         supported = Counter(value for item in pieces for value in (normalized(item.get(field)) or (inferred_styles(item) if field == 'styles' else set())))
         preferred = normalized(preferences)
@@ -186,6 +203,10 @@ def describe(signature, pieces, profile, style, occasion):
         rationale += f' Includes your preferred {", ".join(matching_colors)} tones.'
     if style and any(style.lower() in normalized(item.get('styles')) for item in pieces):
         rationale += f' Includes clothing tagged {style.lower()}.'
+    if exact and exact.get(signature, 0) > 0:
+        rationale += ' You previously liked or favorited this combination.'
+    elif learned and sum(learned.get(item['id'], 0) for item in pieces) > 0.3:
+        rationale += ' Includes pieces from looks you responded positively to.'
     missing = [] if any(item['category'] == 'Shoes' for item in pieces) else ['Shoes']
     if missing:
         rationale += ' Add suitable shoes to complete this look.'
