@@ -4,6 +4,8 @@ import { useAuth } from './auth';
 
 export type OutfitPiece = { id: string; name: string; category: string; color: string; swatch: string; removed?: boolean };
 export type Outfit = { signature: string; name: string; style: string; occasion: string; rationale: string; items: OutfitPiece[]; missing: string[] };
+export type Reaction = 'like' | 'dislike';
+export type Feedback = Record<string, Reaction>;
 export type SavedOutfit = Outfit & { id: string; favorite: boolean };
 export type GenerationResult = { results: Outfit[]; has_more: boolean; message: string | null };
 type SavedRow = {
@@ -46,28 +48,39 @@ async function fetchSaved(userId: string): Promise<SavedOutfit[]> {
   });
 }
 
+async function fetchFeedback(userId: string): Promise<Feedback> {
+  const feedback: Feedback = {};
+  for (let from = 0; ; from += 100) {
+    const { data, error } = await client().from('outfit_feedback').select('signature,reaction').eq('user_id', userId).order('signature').range(from, from + 99);
+    if (error) throw error;
+    for (const row of data) feedback[row.signature] = row.reaction as Reaction;
+    if (data.length < 100) break;
+  }
+  return feedback;
+}
+
 type OutfitsContextValue = {
+  feedback: Feedback; react: (itemIds: string[], reaction: Reaction | null) => Promise<void>;
   saved: SavedOutfit[]; loading: boolean; error: string; refresh: () => Promise<void>;
   save: (outfit: Outfit, favorite?: boolean) => Promise<void>; toggleFavorite: (outfit: Outfit) => Promise<void>; remove: (outfit: SavedOutfit) => Promise<void>;
-  planned: Record<string, string>; plan: (date: string, outfitId: string) => void;
 };
 const OutfitsContext = createContext<OutfitsContextValue | null>(null);
 
 export function OutfitsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id;
+  const [feedback, setFeedback] = useState<Feedback>({});
   const [saved, setSaved] = useState<SavedOutfit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [assignments, setAssignments] = useState<Record<string, string>>({});
   const requestNumber = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
     const request = ++requestNumber.current;
     try {
-      const result = await fetchSaved(userId);
-      if (request === requestNumber.current) { setSaved(result); setError(''); }
+      const [result, reactions] = await Promise.all([fetchSaved(userId), fetchFeedback(userId)]);
+      if (request === requestNumber.current) { setSaved(result); setFeedback(reactions); setError(''); }
     } catch (failure) {
       if (request === requestNumber.current) setError(failure instanceof Error ? failure.message : 'Could not load saved outfits.');
       throw failure;
@@ -80,8 +93,8 @@ export function OutfitsProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     const request = ++requestNumber.current;
     let active = true;
-    void fetchSaved(userId).then(result => {
-      if (active && request === requestNumber.current) { setSaved(result); setError(''); }
+    void Promise.all([fetchSaved(userId), fetchFeedback(userId)]).then(([result, reactions]) => {
+      if (active && request === requestNumber.current) { setSaved(result); setFeedback(reactions); setError(''); }
     }).catch(failure => {
       if (active && request === requestNumber.current) setError(failure instanceof Error ? failure.message : 'Could not load saved outfits.');
     }).finally(() => { if (active && request === requestNumber.current) setLoading(false); });
@@ -105,16 +118,19 @@ export function OutfitsProvider({ children }: { children: ReactNode }) {
     await refresh();
   }
 
-  async function remove(outfit: SavedOutfit) {
-    const { error: failure } = await client().from('outfits').delete().eq('id', outfit.id).select('id').single();
+  async function react(itemIds: string[], reaction: Reaction | null) {
+    const { error: failure } = await client().rpc('set_outfit_feedback', { p_item_ids: itemIds, p_reaction: reaction });
     if (failure) throw new Error(failure.message);
-    setAssignments(current => Object.fromEntries(Object.entries(current).filter(([, id]) => id !== outfit.id)));
     await refresh();
   }
 
-  const savedIds = new Set(saved.map(outfit => outfit.id));
-  const planned = Object.fromEntries(Object.entries(assignments).filter(([, id]) => savedIds.has(id)));
-  return <OutfitsContext.Provider value={{ saved, loading, error, refresh, save, toggleFavorite, remove, planned, plan: (date, outfitId) => setAssignments(current => ({ ...current, [date]: outfitId })) }}>{children}</OutfitsContext.Provider>;
+  async function remove(outfit: SavedOutfit) {
+    const { error: failure } = await client().from('outfits').delete().eq('id', outfit.id).select('id').single();
+    if (failure) throw new Error(failure.message);
+    await refresh();
+  }
+
+  return <OutfitsContext.Provider value={{ saved, feedback, react, loading, error, refresh, save, toggleFavorite, remove }}>{children}</OutfitsContext.Provider>;
 }
 
 export function useOutfits() {

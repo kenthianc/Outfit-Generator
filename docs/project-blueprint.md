@@ -29,7 +29,7 @@ The MVP includes registration, profile preferences, wardrobe management, complet
 | FR-13 | Outfit calendar | Schedule, reschedule and remove a saved look; mark it worn; view history and wear counts. | 8 |
 | FR-14 | Wishlist | View and manage prospective purchases, distinguish planned and purchased items, and transfer acquired pieces into the wardrobe. | 6 |
 
-The shopping assistant adds potential duplicate detection, wardrobe compatibility counts and purchase comparisons in Phase 9. The style assistant can offer conversational styling in Phase 7, grounded in the user's real collection.
+The shopping assistant adds potential duplicate detection, wardrobe compatibility counts and purchase comparisons in Phase 9. The Phase 7 guided style assistant offers outfit and color advice grounded in the user's real collection.
 
 ## 3. Non-functional targets
 
@@ -115,9 +115,9 @@ The following logical schema is the starting point for versioned migrations in t
 | personal_photos | id, user_id, name, status, image_path, created_at | 5 |
 | try_on_results | id, user_id, personal_photo_id, outfit_id (optional), item_ids, item_snapshot, provider, status, processing_token, completed_steps, processing_error, image_path, saved, created_at, updated_at | 5 |
 | Wishlist | Stored in clothing_items using ownership, shopping_notes and purchased_at | 6 |
-| outfit_feedback | id, user_id, outfit_id, reaction, created_at | 7 |
-| outfit_schedule | id, user_id, outfit_id, planned_date, occasion, notes | 8 |
-| outfit_wear_events | id, user_id, outfit_id, worn_at, garment_snapshot | 8 |
+| outfit_feedback | user_id, signature, item_ids, reaction, updated_at | 7 |
+| outfit_schedule | user_id, planned_date, outfit_id, created_at | 8 |
+| outfit_wear_events | user_id, worn_date, nullable outfit_id, outfit_snapshot, recorded_at | 8 |
 
 ```mermaid
 erDiagram
@@ -173,7 +173,7 @@ Use validated JSON schemas, meaningful HTTP status codes, structured errors and 
 | Clothing recognition | Vision model with structured output, user-editable labels | Compare category and color accuracy on actual wardrobe images; support manual entry when processing fails. |
 | Outfit generation | Deterministic category, color, occasion and style matching | Rank bounded combinations with diversity and user preferences. Optional AI-generated rationale grounded in valid garment IDs. |
 | Virtual try-on | Compare FASHN Try-On Max/v1.6 with a locally runnable model | Check identity preservation, garment detail, multiple-piece consistency, category coverage, cost, latency and licensing. |
-| Personal style assistant | Model selected in Phase 7 | Ground responses in actual items and feedback. Validate suggested IDs before presenting results. |
+| Personal style assistant | Local recommendation engine with bounded feedback weights | Ground responses in actual owned items, profile preferences, likes, dislikes and favorites. |
 
 Outfit matching first creates combinations with compatible slots (top and bottom, or a one-piece; optional outerwear, footwear and accessories). Scoring favors requested occasion, color harmony, style compatibility and preferences. An outfit can show missing optional pieces transparently when inventory is limited. New alternatives should diversify the results while respecting the same filters.
 

@@ -3,7 +3,7 @@
     "name": "Outfit Generator",
     "slug": "outfit-generator",
     "scheme": "outfit-generator",
-    "version": "0.6.0",
+    "version": "0.8.0",
     "plugins": [
       "expo-router",
       "expo-font",

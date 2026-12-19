@@ -35,8 +35,10 @@ export function ClothingCard({ item, onPress }: { item: ClothingItem; onPress: (
 }
 
 export function OutfitCard({ outfit, onDelete, onTryOn }: { outfit: Outfit; onDelete?: (outfit: SavedOutfit) => void; onTryOn?: (outfit: Outfit, savedId?: string) => void }) {
-  const { saved, save, toggleFavorite } = useOutfits();
+  const { saved, save, toggleFavorite, feedback, react } = useOutfits();
   const { items, wishlist } = useWardrobe();
+  const reaction = feedback[outfit.signature];
+  const canReact = outfit.items.every(piece => [...items, ...wishlist].some(item => item.id === piece.id && !['uploading', 'deleting'].includes(item.image_status)));
   const existing = saved.find(item => item.signature === outfit.signature);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +58,11 @@ export function OutfitCard({ outfit, onDelete, onTryOn }: { outfit: Outfit; onDe
       </View>;
     })}</View>
     <View style={ui.outfitBottom}><View style={{ flex: 1, gap: 6 }}><Text style={ui.small}>{outfit.style.toUpperCase()} · {outfit.occasion.toUpperCase()}</Text><Text style={ui.cardTitle}>{outfit.name}</Text><Text style={ui.body}>{outfit.rationale}</Text>{outfit.missing.length > 0 && <Text style={ui.small}>Complete with: {outfit.missing.join(', ')}</Text>}{error ? <Text accessibilityLiveRegion="polite" style={{ color: '#A33B30', fontSize: 13 }}>{error}</Text> : null}
+      {(canReact || reaction) && <View style={ui.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Like recommendation" accessibilityState={{ selected: reaction === 'like', disabled: busy || (!canReact && reaction !== 'like') }} disabled={busy || (!canReact && reaction !== 'like')} onPress={() => act(() => react(outfit.items.map(item => item.id), reaction === 'like' ? null : 'like'))} style={[ui.chip, reaction === 'like' && ui.selectedChip]}><Ionicons name={reaction === 'like' ? 'thumbs-up' : 'thumbs-up-outline'} size={18} color={reaction === 'like' ? '#fff' : colors.olive} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dislike recommendation" accessibilityState={{ selected: reaction === 'dislike', disabled: busy || (!canReact && reaction !== 'dislike') }} disabled={busy || (!canReact && reaction !== 'dislike')} onPress={() => act(() => react(outfit.items.map(item => item.id), reaction === 'dislike' ? null : 'dislike'))} style={[ui.chip, reaction === 'dislike' && ui.selectedChip]}><Ionicons name={reaction === 'dislike' ? 'thumbs-down' : 'thumbs-down-outline'} size={18} color={reaction === 'dislike' ? '#fff' : colors.olive} /></Pressable>
+        <Text style={ui.small}>{reaction === 'like' ? 'Liked' : reaction === 'dislike' ? 'Disliked' : 'Rate this look'}</Text>
+      </View>}
       {!existing && <Button label={busy ? 'Saving…' : 'Save outfit'} secondary disabled={busy} onPress={() => act(() => save(outfit))} icon="bookmark-outline" />}
       {existing && <View style={ui.section}><Text style={ui.small}>Saved to your looks</Text>{onDelete && <Pressable accessibilityRole="button" onPress={() => onDelete(existing)} disabled={busy}><Text style={{ color: '#A33B30', fontSize: 13 }}>Delete</Text></Pressable>}</View>}
       {onTryOn && <Button label="Try on outfit" icon="body-outline" secondary disabled={busy} onPress={() => onTryOn(outfit, existing?.id)} />}

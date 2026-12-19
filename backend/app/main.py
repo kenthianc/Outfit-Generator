@@ -9,7 +9,7 @@ from .try_on import router as try_on_router
 from .stylist import router as stylist_router
 
 
-app = FastAPI(title="Outfit Generator", version="0.7.0")
+app = FastAPI(title="Outfit Generator", version="0.8.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv('MOBILE_WEB_ORIGINS', 'http://localhost:8081,http://127.0.0.1:8081').split(',')],

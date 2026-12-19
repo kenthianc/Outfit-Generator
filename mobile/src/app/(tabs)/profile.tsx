@@ -22,7 +22,7 @@ type ProfileData = {
 const options = [
   { title: 'Personal photographs', icon: 'camera-outline', note: '' },
   { title: 'Shopping wishlist', icon: 'bag-handle-outline', note: '' },
-  { title: 'Personal style assistant', icon: 'chatbubble-ellipses-outline', note: 'Personalized styling advice arrives in Phase 7.' },
+  { title: 'Personal style assistant', icon: 'chatbubble-ellipses-outline', note: '' },
 ] as const;
 
 export default function Profile() {
@@ -61,9 +61,11 @@ export default function Profile() {
   async function save() {
     if (!supabase || !profile || !userId || busy) return;
     if (!profile.display_name.trim()) { setError('Enter a display name.'); return; }
+    try { new Intl.DateTimeFormat('en', { timeZone: profile.timezone.trim() }).format(); }
+    catch { setError('Enter a valid timezone, such as Asia/Manila.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const data = { ...profile, display_name: profile.display_name.trim(), preferred_colors: [...new Set(colorText.split(',').map(color => color.trim()).filter(Boolean))] };
+      const data = { ...profile, timezone: profile.timezone.trim(), display_name: profile.display_name.trim(), preferred_colors: [...new Set(colorText.split(',').map(color => color.trim()).filter(Boolean))] };
       const { error: failure } = await supabase.from('profiles').update(data).eq('user_id', userId).select('user_id').single();
       if (failure) throw failure;
       setProfile(data); setNotice('Profile saved.');
@@ -102,6 +104,7 @@ export default function Profile() {
       <View style={ui.panel}>
         <FormField label="Display name" value={profile.display_name} maxLength={80} onChangeText={value => update('display_name', value)} editable={!busy} />
         <FormField label="Preferred colors (comma separated)" value={colorText} onChangeText={value => { setColorText(value); setNotice(''); }} placeholder="Ivory, olive, navy" editable={!busy} />
+        <FormField label="Calendar timezone" placeholder="Asia/Manila" value={profile.timezone} onChangeText={value => update('timezone', value)} maxLength={100} autoCapitalize="none" editable={!busy} />
         <FormField label="Top size" value={profile.size_preferences.top ?? ''} onChangeText={value => update('size_preferences', { ...profile.size_preferences, top: value })} placeholder="M" editable={!busy} />
         <FormField label="Bottom size" value={profile.size_preferences.bottom ?? ''} onChangeText={value => update('size_preferences', { ...profile.size_preferences, bottom: value })} placeholder="32" editable={!busy} />
         <FormField label="Shoe size" value={profile.size_preferences.shoes ?? ''} onChangeText={value => update('size_preferences', { ...profile.size_preferences, shoes: value })} placeholder="US 9" editable={!busy} />
@@ -113,11 +116,11 @@ export default function Profile() {
     </> : error ? <Button label="Retry profile" secondary onPress={() => { setError(''); setReload(value => value + 1); }} /> : <ActivityIndicator color={colors.olive} />}
     {error ? <Text accessibilityLiveRegion="polite" style={{ color: '#A33B30' }}>{error}</Text> : null}
     <Section title="My space" />
-    <View style={ui.panel}>{options.map(option => <View key={option.title}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === option.title }} onPress={() => option.title === 'Shopping wishlist' ? router.push({ pathname: '/wardrobe', params: { view: 'wishlist' } }) : setExpanded(current => current === option.title ? null : option.title)} style={s.option}><Ionicons name={option.icon} size={21} color={colors.olive} /><Text style={s.optionText}>{option.title}</Text><Ionicons name={expanded === option.title ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} /></Pressable>{expanded === option.title && (option.title === 'Personal photographs' ? <PersonalPhotos /> : <Text style={[ui.body, { paddingLeft: 31, paddingBottom: 8 }]}>{option.note}</Text>)}</View>)}</View>
+    <View style={ui.panel}>{options.map(option => <View key={option.title}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === option.title }} onPress={() => option.title === 'Shopping wishlist' ? router.push({ pathname: '/wardrobe', params: { view: 'wishlist' } }) : option.title === 'Personal style assistant' ? router.push({ pathname: '/studio', params: { mode: 'Stylist' } }) : setExpanded(current => current === option.title ? null : option.title)} style={s.option}><Ionicons name={option.icon} size={21} color={colors.olive} /><Text style={s.optionText}>{option.title}</Text><Ionicons name={expanded === option.title ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} /></Pressable>{expanded === option.title && (option.title === 'Personal photographs' ? <PersonalPhotos /> : <Text style={[ui.body, { paddingLeft: 31, paddingBottom: 8 }]}>{option.note}</Text>)}</View>)}</View>
     <Button label="Sign out" secondary disabled={busy} onPress={signOut} />
     <Pressable accessibilityRole="button" onPress={() => { setConfirmation(''); setShowDelete(true); }} disabled={busy}><Text style={{ color: '#A33B30', textAlign: 'center', padding: 10 }}>Delete my account</Text></Pressable>
-    <Text style={ui.small}>Outfit Generator · v0.6.0</Text>
-    <Modal visible={showDelete} transparent animationType="fade" onRequestClose={() => { if (!busy) setShowDelete(false); }}><View style={s.overlay}><View style={s.accountCard}><Text style={ui.sectionTitle}>Delete your account?</Text><Text style={ui.body}>Your account, profile, wardrobe, saved outfits, personal photos and generated previews will be permanently removed. Type DELETE to confirm.</Text><FormField label="Confirmation" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" /><Button label="Permanently delete account" disabled={confirmation !== 'DELETE' || busy} onPress={deleteAccount} /><Button label="Cancel" secondary disabled={busy} onPress={() => setShowDelete(false)} /></View></View></Modal>
+    <Text style={ui.small}>Outfit Generator · v0.8.0</Text>
+    <Modal visible={showDelete} transparent animationType="fade" onRequestClose={() => { if (!busy) setShowDelete(false); }}><View style={s.overlay}><View style={s.accountCard}><Text style={ui.sectionTitle}>Delete your account?</Text><Text style={ui.body}>Your account, profile, wardrobe, saved outfits, calendar plans, wear history, personal photos and generated previews will be permanently removed. Type DELETE to confirm.</Text><FormField label="Confirmation" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" /><Button label="Permanently delete account" disabled={confirmation !== 'DELETE' || busy} onPress={deleteAccount} /><Button label="Cancel" secondary disabled={busy} onPress={() => setShowDelete(false)} /></View></View></Modal>
   </Screen>;
 }
 

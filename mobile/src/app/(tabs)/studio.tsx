@@ -5,9 +5,10 @@ import { Button, Chip, colors, Header, OutfitCard, Screen, Section, ui } from '.
 import { occasions, styles } from '../../lib/demo';
 import { generateOutfits, useOutfits, type Outfit, type SavedOutfit } from '../../lib/outfits';
 import { useWardrobe } from '../../lib/wardrobe';
+import { StyleAssistant } from '../../components/style-assistant';
 import { TryOnStudio } from '../../components/try-on-studio';
 
-const modes = ['Generate', 'Compare', 'Saved', 'Try on'] as const;
+const modes = ['Generate', 'Stylist', 'Compare', 'Saved', 'Try on'] as const;
 
 export default function Studio() {
   const params = useLocalSearchParams<{ mode?: string; items?: string; outfitId?: string; prospectiveId?: string }>();
@@ -68,13 +69,13 @@ export default function Studio() {
     </View>}
     {error ? <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text> : null}
     {mode === 'Saved' && <><View style={ui.row}><Chip label="All saved" selected={!favoritesOnly} onPress={() => setFavoritesOnly(false)} /><Chip label="Favorites" selected={favoritesOnly} onPress={() => setFavoritesOnly(true)} /></View>{loading && <ActivityIndicator color={colors.olive} />}{savedError ? <View style={ui.panel}><Text style={ui.body}>{savedError}</Text><Button label="Reload saved looks" secondary onPress={() => { void refresh().catch(() => {}); }} /></View> : null}</>}
-    {mode === 'Try on' ? <TryOnStudio key={`${params.items ?? ''}|${params.outfitId ?? ''}`} presetIds={params.items?.split(',').filter(Boolean) ?? []} presetOutfitId={params.outfitId} /> : <>
+    {mode === 'Stylist' ? <StyleAssistant onTryOn={(look, savedId) => router.setParams({ mode: 'Try on', items: look.items.map(item => item.id).join(','), outfitId: savedId })} /> : mode === 'Try on' ? <TryOnStudio key={`${params.items ?? ''}|${params.outfitId ?? ''}`} presetIds={params.items?.split(',').filter(Boolean) ?? []} presetOutfitId={params.outfitId} /> : <>
       <Section title={mode === 'Saved' ? 'Saved looks' : mode === 'Compare' ? 'Purchase combinations' : 'Recommended outfits'} />
       {visible.map(outfit => <OutfitCard key={outfit.signature} outfit={outfit} onDelete={mode === 'Saved' ? setDeleteTarget : undefined} onTryOn={(look, savedId) => router.setParams({ mode: 'Try on', items: look.items.map(item => item.id).join(','), outfitId: savedId })} />)}
       {!visible.length && !busy && <View style={ui.panel}><Text style={ui.sectionTitle}>{mode === 'Saved' ? 'Your saved outfits' : generated && resultMode === generationKey ? 'No matching looks' : 'Ready to style your wardrobe?'}</Text><Text style={ui.body}>{mode === 'Saved' ? 'Save a generated look or tap its heart to add it to favorites.' : (resultMode === generationKey && message) || (mode === 'Compare' ? 'Select a prospective purchase and compare looks with your wardrobe.' : 'Choose your style and occasion, then generate combinations from your own clothes.')}</Text><Button label={mode === 'Saved' ? 'Explore looks' : 'Open wardrobe'} secondary onPress={() => mode === 'Saved' ? setMode('Generate') : router.push('/wardrobe')} /></View>}
       {(mode === 'Generate' || mode === 'Compare') && visible.length > 0 && <>{hasMore && results.length < 96 ? <Button label={busy ? 'Finding alternatives…' : 'More combinations'} secondary disabled={busy} onPress={() => generate(true)} /> : <Text style={ui.small}>{message || 'You’ve reached the end of this set. Change your filters to explore more.'}</Text>}</>}
     </>}
-    <Modal transparent visible={Boolean(deleteTarget)} animationType="fade" onRequestClose={() => { if (!deleting) setDeleteTarget(null); }}><View style={s.overlay}><View style={ui.panel}><Text style={ui.sectionTitle}>Delete saved outfit?</Text><Text style={ui.body}>{deleteTarget?.name} will be removed from your saved looks and planner preview.</Text>{error ? <Text style={s.error}>{error}</Text> : null}<Button label="Delete outfit" disabled={deleting} onPress={deleteSaved} /><Button label="Cancel" secondary disabled={deleting} onPress={() => setDeleteTarget(null)} /></View></View></Modal>
+    <Modal transparent visible={Boolean(deleteTarget)} animationType="fade" onRequestClose={() => { if (!deleting) setDeleteTarget(null); }}><View style={s.overlay}><View style={ui.panel}><Text style={ui.sectionTitle}>Delete saved outfit?</Text><Text style={ui.body}>{deleteTarget?.name} will be removed from your saved looks and calendar plans.</Text>{error ? <Text style={s.error}>{error}</Text> : null}<Button label="Delete outfit" disabled={deleting} onPress={deleteSaved} /><Button label="Cancel" secondary disabled={deleting} onPress={() => setDeleteTarget(null)} /></View></View></Modal>
   </Screen>;
 }
 

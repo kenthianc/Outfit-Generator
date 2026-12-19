@@ -4,7 +4,7 @@ A personal AI-powered mobile wardrobe, outfit stylist, virtual fitting room, out
 
 ## Development status
 
-Phase 6 complete in local development: Try Before You Buy (v0.6.0). The application supports private digital wardrobe images, outfit generation, local GPU virtual try-on, and prospective purchases that can be compared with owned clothing.
+Phase 8 complete in local development: persistent outfit planner (v0.8.0). The application now stores calendar plans and day-based wear records, displays outfit history, and calculates wardrobe usage from the wear log.
 
 - [Project blueprint and development checklist](docs/project-blueprint.md)
 
@@ -151,3 +151,37 @@ Model weights and runtime files are under the Git-ignored `backend/local-data/` 
 - Two real native-resolution local GPU jobs completed successfully. The wishlist shirt with owned trousers took 172 seconds end to end. A second shirt-only preview completed after the first queued job, and the browser showed the actual images side by side and saved a preview.
 - Purchase transfer preserved the original image path, metadata, saved outfit references and generated preview history. The acquired item became available to ordinary outfit generation. Temporary test accounts and private images were removed.
 - ESLint, TypeScript and web/Android/iOS bundle exports passed. Physical device and hosted deployment testing remain pending.
+
+
+## Phase 7 personal style assistant
+
+- Open Studio > Stylist or Profile > Personal style assistant. Choose outfit ideas or color combinations, an occasion, and a specific style or the profile's preferred styles. The assistant returns coordinated looks, explanations, and swatches drawn from actual owned pieces. It uses the local rule-based recommendation engine and generates structured styling advice without a hosted conversational model or per-request charges.
+- Rate a recommended or saved look using its thumbs-up and thumbs-down controls. Reactions are independent of saving or favoriting, can be changed, and can be cleared by tapping the selected reaction again or using Review feedback in the assistant. Favorites remain saved outfit bookmarks and are also weaker positive signals.
+- Each composition has one private feedback record. The owner-scoped RPC validates the garment IDs and upserts the canonical signature, so the same look cannot accumulate repeated votes. The account deletion cascade removes feedback.
+- The engine adds bounded item-level affinity scores and a stronger composition-level adjustment. Explicit feedback takes precedence over a favorite of the same look. Style and occasion matching, color harmony, outfit completeness, and the selected prospective item constraint remain active. Feedback influences rankings without permanently excluding disliked outfits. The assistant uses owned garments only; ordinary generation and prospective purchase comparisons also benefit from feedback.
+- Color palette suggestions are built from actual generated looks. Each palette includes the wardrobe colors and the corresponding garment names. The assistant offers advice even when a complete outfit cannot be formed, using the engine's missing-wardrobe or filter guidance.
+
+### Phase 7 verification
+
+- Local migration applied without resetting the database. API tests verified that explicit likes and dislikes alter ranking, changing a reaction replaces the prior record, clearing restores the original ranking, favorites influence results, and profile preferences and occasion filters remain in effect. Verified real wardrobe palettes, empty wardrobes, prospective purchase comparisons and cross-account isolation.
+- A 200-garment synthetic wardrobe with 50 feedback records produced six ranked outfits in 0.70 seconds on the development PC.
+- Mobile-sized browser verification passed Profile > Personal style assistant navigation, color and occasion selection, advice and palettes, like/dislike controls, updated first-ranked look after refreshing advice, feedback persistence after reload and clearing from the feedback review. Temporary test accounts and private images were removed.
+- ESLint, TypeScript, Python compilation and web/Android/iOS bundle exports passed. Physical-device and hosted deployment testing remain pending.
+
+
+## Phase 8 outfit planner
+
+- Open Planner > Calendar, choose any date in the monthly calendar, and select a saved look containing available owned wardrobe items. One scheduled outfit can be assigned per day. Replace plan updates an occupied date, Reschedule moves it to an unoccupied date, and Remove plan clears the assignment. Calendar markers distinguish planned and worn dates; Home shows today's available plan.
+- The profile's calendar timezone (default Asia/Manila) determines the current day. Plans and wear records store date-only keys so reopening the calendar on another device does not shift the selected day.
+- Mark worn logs a scheduled outfit for today or a past date. Log as worn records another saved look for the selected day without requiring a plan. One recorded outfit is supported per day, with repeat submissions treated idempotently. Removing a wear record permits a correction.
+- History displays the actual garment names, colors and outfit metadata captured at the time of recording. Deleting the saved look removes its calendar plans but preserves wear snapshots. Deleting wardrobe pieces leaves their historical snapshots available; an outfit with a missing or prospective piece cannot be newly scheduled or recorded.
+- Usage ranks current owned clothing by the number of days it appears in recorded outfits, shows last-worn dates and identifies pieces with no recorded wear. Counts are derived from the history rather than an incremented counter, so undoing a record cannot leave inflated counts.
+- The versioned migration adds private owner-scoped schedule and history tables, indexed by date, and caller-scoped RPCs that validate available clothing and perform scheduling, rescheduling and wear recording atomically. Account deletion removes calendar and history records.
+
+### Phase 8 verification
+
+- The local migration applied without resetting existing data. API tests passed idempotent scheduling, explicit replacement, destination conflict protection, rescheduling, future wear rejection, duplicate wear prevention, rejection of prospective or missing pieces, and cross-account access isolation.
+- Historical garment and outfit snapshots survived deletion of their original saved look and a wardrobe item. Deleting the original look removed its calendar plan. Account deletion cleared the planner and wear history.
+- The mobile-sized browser scheduled today's look, rescheduled it to tomorrow, reloaded to confirm persistence, navigated across the year boundary and returned to today, then marked a look worn. History included both the new and earlier records. Usage showed two wears for shared clothing, one for each distinct top, and retained counts after reload.
+- Removing today's wear record left the schedule intact, reduced shared garment counts from two to one, and reset the newly worn top to zero. Removing today's plan left the following day's plan intact. Temporary test accounts and private images were deleted.
+- ESLint, TypeScript, Python compilation and web/Android/iOS bundle exports passed. Physical-device and hosted deployment testing remain pending.
