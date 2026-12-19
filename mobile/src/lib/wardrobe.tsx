@@ -11,10 +11,12 @@ export const clothingCategories = ['Tops', 'Bottoms', 'Shoes', 'Outerwear', 'Acc
 export type ClothingCategory = typeof clothingCategories[number];
 export type ClothingFields = { name: string; category: ClothingCategory; color: string; swatch: string; brand: string; size: string; material: string; styles: string[]; occasions: string[] };
 export type ClothingItem = ClothingFields & {
-  id: string; user_id: string; image_status: 'uploading' | 'pending' | 'processing' | 'ready' | 'failed' | 'deleting';
+  id: string; user_id: string; ownership: 'owned' | 'prospective'; product_url: string; price: number | null; currency: string; shopping_notes: string; purchased_at: string | null; image_status: 'uploading' | 'pending' | 'processing' | 'ready' | 'failed' | 'deleting';
   original_image_path: string; processed_image_path: string; thumbnail_path: string; processing_error: string | null;
   processing_started_at: string | null; created_at: string; imageUri?: string; originalUri?: string; processedUri?: string;
 };
+
+export type ShoppingFields = Pick<ClothingItem, 'product_url' | 'price' | 'currency' | 'shopping_notes'>;
 
 export const emptyFields: ClothingFields = { name: '', category: 'Uncategorized', color: '', swatch: '#858585', brand: '', size: '', material: '', styles: [], occasions: [] };
 const bucket = 'wardrobe';
@@ -26,7 +28,7 @@ function client() {
 
 export function newClothingId() { return randomUUID(); }
 
-async function imageBytes(asset: ImagePickerAsset) {
+export async function imageBytes(asset: ImagePickerAsset) {
   const context = ImageManipulator.manipulate(asset.uri);
   if (Math.max(asset.width, asset.height) > 1200) context.resize(asset.width >= asset.height ? { width: 1200 } : { height: 1200 });
   const rendered = await context.renderAsync();
@@ -45,7 +47,7 @@ async function fetchItems(userId: string): Promise<ClothingItem[]> {
   const rows: ClothingItem[] = [];
   const pageSize = 100;
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await client().from('clothing_items').select('*').eq('user_id', userId).eq('ownership', 'owned').order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1);
+    const { data, error } = await client().from('clothing_items').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1);
     if (error) throw error;
     rows.push(...data as ClothingItem[]);
     if (data.length < pageSize) break;
@@ -94,8 +96,9 @@ export async function deleteWardrobeForAccount(userId: string) {
 }
 
 type WardrobeContextValue = {
-  items: ClothingItem[]; loading: boolean; error: string; refresh: () => Promise<void>;
-  save: (id: string, fields: ClothingFields, asset?: ImagePickerAsset) => Promise<void>;
+  items: ClothingItem[]; wishlist: ClothingItem[]; loading: boolean; error: string; refresh: () => Promise<void>;
+  save: (id: string, fields: ClothingFields, asset?: ImagePickerAsset, shopping?: ShoppingFields) => Promise<void>;
+  purchase: (id: string) => Promise<void>;
   retry: (id: string) => Promise<void>; remove: (item: ClothingItem) => Promise<void>;
 };
 const WardrobeContext = createContext<WardrobeContextValue | null>(null);
@@ -133,13 +136,13 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     finally { await refresh(); }
   }
 
-  async function save(id: string, fields: ClothingFields, asset?: ImagePickerAsset) {
+  async function save(id: string, fields: ClothingFields, asset?: ImagePickerAsset, shopping?: ShoppingFields) {
     if (!userId) throw new Error('Sign in before saving an item.');
     const { data: existing, error: readError } = await client().from('clothing_items').select('*').eq('id', id).maybeSingle();
     if (readError) throw readError;
     const { data, error: saveError } = existing
-      ? await client().from('clothing_items').update(fields).eq('id', id).select('*').single()
-      : await client().from('clothing_items').insert({ ...fields, id, user_id: userId }).select('*').single();
+      ? await client().from('clothing_items').update({ ...fields, ...shopping }).eq('id', id).select('*').single()
+      : await client().from('clothing_items').insert({ ...fields, ...shopping, ownership: shopping ? 'prospective' : 'owned', id, user_id: userId }).select('*').single();
     if (saveError) throw saveError;
     try {
       if (data.image_status === 'uploading') {
@@ -151,12 +154,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     } finally { await refresh(); }
   }
 
+  async function purchase(id: string) {
+    const { error } = await client().from('clothing_items').update({ ownership: 'owned', purchased_at: new Date().toISOString() }).eq('id', id).eq('ownership', 'prospective').in('image_status', ['ready', 'pending', 'failed']).select('id').single();
+    if (error) throw error;
+    await refresh();
+  }
+
   async function remove(item: ClothingItem) {
     try { await deleteClothing(item); }
     finally { await refresh(); }
   }
 
-  return <WardrobeContext.Provider value={{ items, loading, error, refresh, save, retry, remove }}>{children}</WardrobeContext.Provider>;
+  return <WardrobeContext.Provider value={{ items: items.filter(item => item.ownership === 'owned'), wishlist: items.filter(item => item.ownership === 'prospective'), loading, error, refresh, save, retry, remove, purchase }}>{children}</WardrobeContext.Provider>;
 }
 
 export function useWardrobe() {

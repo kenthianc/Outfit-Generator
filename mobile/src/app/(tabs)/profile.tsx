@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, colors, Header, Screen, Section, ui } from '../../components/ui';
@@ -7,6 +8,8 @@ import { useAuth } from '../../lib/auth';
 import { styles } from '../../lib/demo';
 import { supabase } from '../../lib/supabase';
 import { deleteWardrobeForAccount } from '../../lib/wardrobe';
+import { deleteTryOnForAccount } from '../../lib/try-on';
+import { PersonalPhotos } from '../../components/personal-photos';
 
 type ProfileData = {
   display_name: string;
@@ -17,12 +20,13 @@ type ProfileData = {
 };
 
 const options = [
-  { title: 'Personal photographs', icon: 'camera-outline', note: 'Manage personal photographs for virtual try-on in Phase 5.' },
-  { title: 'Shopping wishlist', icon: 'bag-handle-outline', note: 'Save prospective purchases and compare outfits in Phase 6.' },
+  { title: 'Personal photographs', icon: 'camera-outline', note: '' },
+  { title: 'Shopping wishlist', icon: 'bag-handle-outline', note: '' },
   { title: 'Personal style assistant', icon: 'chatbubble-ellipses-outline', note: 'Personalized styling advice arrives in Phase 7.' },
 ] as const;
 
 export default function Profile() {
+  const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user.id;
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -81,6 +85,7 @@ export default function Profile() {
     if (!supabase || !userId || busy || confirmation !== 'DELETE') return;
     setBusy(true); setError('');
     try {
+      await deleteTryOnForAccount(userId);
       await deleteWardrobeForAccount(userId);
       const { error: failure } = await supabase.rpc('delete_my_account');
       if (failure) throw failure;
@@ -108,11 +113,11 @@ export default function Profile() {
     </> : error ? <Button label="Retry profile" secondary onPress={() => { setError(''); setReload(value => value + 1); }} /> : <ActivityIndicator color={colors.olive} />}
     {error ? <Text accessibilityLiveRegion="polite" style={{ color: '#A33B30' }}>{error}</Text> : null}
     <Section title="My space" />
-    <View style={ui.panel}>{options.map(option => <View key={option.title}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === option.title }} onPress={() => setExpanded(current => current === option.title ? null : option.title)} style={s.option}><Ionicons name={option.icon} size={21} color={colors.olive} /><Text style={s.optionText}>{option.title}</Text><Ionicons name={expanded === option.title ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} /></Pressable>{expanded === option.title && <Text style={[ui.body, { paddingLeft: 31, paddingBottom: 8 }]}>{option.note}</Text>}</View>)}</View>
+    <View style={ui.panel}>{options.map(option => <View key={option.title}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === option.title }} onPress={() => option.title === 'Shopping wishlist' ? router.push({ pathname: '/wardrobe', params: { view: 'wishlist' } }) : setExpanded(current => current === option.title ? null : option.title)} style={s.option}><Ionicons name={option.icon} size={21} color={colors.olive} /><Text style={s.optionText}>{option.title}</Text><Ionicons name={expanded === option.title ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} /></Pressable>{expanded === option.title && (option.title === 'Personal photographs' ? <PersonalPhotos /> : <Text style={[ui.body, { paddingLeft: 31, paddingBottom: 8 }]}>{option.note}</Text>)}</View>)}</View>
     <Button label="Sign out" secondary disabled={busy} onPress={signOut} />
     <Pressable accessibilityRole="button" onPress={() => { setConfirmation(''); setShowDelete(true); }} disabled={busy}><Text style={{ color: '#A33B30', textAlign: 'center', padding: 10 }}>Delete my account</Text></Pressable>
-    <Text style={ui.small}>Outfit Generator · v0.4.0</Text>
-    <Modal visible={showDelete} transparent animationType="fade" onRequestClose={() => { if (!busy) setShowDelete(false); }}><View style={s.overlay}><View style={s.accountCard}><Text style={ui.sectionTitle}>Delete your account?</Text><Text style={ui.body}>Your account, saved profile, wardrobe, clothing photos and saved outfits will be permanently removed. Type DELETE to confirm.</Text><FormField label="Confirmation" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" /><Button label="Permanently delete account" disabled={confirmation !== 'DELETE' || busy} onPress={deleteAccount} /><Button label="Cancel" secondary disabled={busy} onPress={() => setShowDelete(false)} /></View></View></Modal>
+    <Text style={ui.small}>Outfit Generator · v0.6.0</Text>
+    <Modal visible={showDelete} transparent animationType="fade" onRequestClose={() => { if (!busy) setShowDelete(false); }}><View style={s.overlay}><View style={s.accountCard}><Text style={ui.sectionTitle}>Delete your account?</Text><Text style={ui.body}>Your account, profile, wardrobe, saved outfits, personal photos and generated previews will be permanently removed. Type DELETE to confirm.</Text><FormField label="Confirmation" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" /><Button label="Permanently delete account" disabled={confirmation !== 'DELETE' || busy} onPress={deleteAccount} /><Button label="Cancel" secondary disabled={busy} onPress={() => setShowDelete(false)} /></View></View></Modal>
   </Screen>;
 }
 

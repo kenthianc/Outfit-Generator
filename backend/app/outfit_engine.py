@@ -96,11 +96,11 @@ def suit_set(item):
     return item['category'] == 'Formalwear' and any(word in name for word in ('suit', 'tuxedo')) and not any(word in name for word in ('jacket', 'blazer', 'trouser', 'pants'))
 
 
-def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=()):
+def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(), required_id=None):
     eligible = [item for item in items if matches(item, style, occasion)]
     scores = {item['id']: garment_score(item, style, occasion, profile) for item in eligible}
     def slot(category):
-        return sorted((item for item in eligible if item['category'] == category), key=lambda item: (-scores[item['id']], item['id']))[:SLOT_LIMIT]
+        return sorted((item for item in eligible if item['category'] == category), key=lambda item: (item['id'] != required_id, -scores[item['id']], item['id']))[:SLOT_LIMIT]
 
     tops, bottoms, one_piece = slot('Tops'), slot('Bottoms'), slot('One-piece')
     formalwear = slot('Formalwear')
@@ -115,7 +115,7 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=())
         return {'results': [], 'has_more': False, 'message': message}
 
     def compatible_options(pieces, options, count):
-        return sorted(options, key=lambda candidate: (-(scores[candidate['id']] + 1.5 * sum(harmony(candidate, item) for item in pieces) / len(pieces)), candidate['id']))[:count]
+        return sorted(options, key=lambda candidate: (candidate['id'] != required_id, -(scores[candidate['id']] + 1.5 * sum(harmony(candidate, item) for item in pieces) / len(pieces)), candidate['id']))[:count]
 
     def rank(pieces):
         pairs = list(combinations(pieces, 2))
@@ -137,6 +137,8 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=())
                 for accessory in [None, *compatible_options(dressed, accessories, 1)]:
                     pieces = dressed + ([accessory] if accessory else [])
                     signature = outfit_signature(pieces)
+                    if required_id and (len(pieces) < 2 or not any(item['id'] == required_id for item in pieces)):
+                        continue
                     if signature not in excluded:
                         candidates[signature] = (rank(pieces), pieces)
 
@@ -155,7 +157,7 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=())
     return {
         'results': [describe(signature, pieces, profile, style, occasion) for signature, pieces, _ in selected],
         'has_more': bool(candidates),
-        'message': 'No more combinations match these filters.' if not selected else None,
+        'message': ('No compatible owned pieces form a complete look with this wishlist item. Try changing the filters or adding clothing.' if required_id else 'No more combinations match these filters.') if not selected else None,
     }
 
 

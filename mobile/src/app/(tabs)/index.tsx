@@ -7,8 +7,9 @@ import { useWardrobe } from '../../lib/wardrobe';
 
 export default function Home() {
   const router = useRouter();
-  const { saved, planned } = useOutfits();
+  const { saved: allSaved, planned } = useOutfits();
   const { items } = useWardrobe();
+  const saved = allSaved.filter(outfit => outfit.items.every(piece => items.some(item => item.id === piece.id && item.image_status !== "deleting")));
   const today = new Date();
   const date = today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -23,11 +24,11 @@ export default function Home() {
       <View style={s.heroContent}><Text style={s.heroLabel}>YOUR OUTFIT STUDIO</Text><Text style={s.heroTitle}>Make your next look.</Text><Text style={s.heroBody}>{items.length ? 'Explore fresh combinations from the pieces in your closet.' : 'Add your clothes to discover coordinated looks for every occasion.'}</Text><Button label="Explore outfit studio" icon="sparkles-outline" onPress={() => router.push({ pathname: '/studio', params: { mode: 'Generate' } })} /></View></View>}
     <View style={s.stats}>{[
       { label: 'Wardrobe items', value: items.length, open: () => router.push('/wardrobe') },
-      { label: 'Saved looks', value: saved.length, open: () => router.push({ pathname: '/studio', params: { mode: 'Saved' } }) },
+      { label: 'Saved looks', value: allSaved.length, open: () => router.push({ pathname: '/studio', params: { mode: 'Saved' } }) },
       { label: 'Planned', value: Object.keys(planned).length, open: () => router.push('/planner') },
     ].map(stat => <Pressable key={stat.label} accessibilityRole="button" onPress={stat.open} style={s.stat}><Text style={s.statNumber}>{stat.value}</Text><Text style={ui.small}>{stat.label}</Text></Pressable>)}</View>
     <Section title="From your wardrobe" action="View all" onPress={() => router.push('/wardrobe')} />
-    {items.length ? <View style={s.grid}>{items.slice(0, 2).map(item => <View key={item.id} style={{ flex: 1 }}><ClothingCard item={item} onPress={() => router.push({ pathname: '/wardrobe', params: { item: item.id } })} /></View>)}</View> : <View style={ui.panel}><Text style={ui.body}>Add clothing photos to start building your digital wardrobe.</Text><Button label="Open wardrobe" secondary onPress={() => router.push('/wardrobe')} /></View>}
+    {items.length ? <View style={s.grid}>{items.slice(0, 2).map(item => <View key={item.id} style={{ flex: 1 }}><ClothingCard item={item} onPress={() => router.push({ pathname: '/wardrobe', params: { item: item.id, view: 'owned' } })} /></View>)}</View> : <View style={ui.panel}><Text style={ui.body}>Add clothing photos to start building your digital wardrobe.</Text><Button label="Open wardrobe" secondary onPress={() => router.push('/wardrobe')} /></View>}
   </Screen>;
 }
 

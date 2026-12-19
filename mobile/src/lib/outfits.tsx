@@ -16,7 +16,7 @@ function client() {
   return supabase;
 }
 
-export async function generateOutfits(style: string | null, occasion: string | null, exclude: string[] = []): Promise<GenerationResult> {
+export async function generateOutfits(style: string | null, occasion: string | null, exclude: string[] = [], prospectiveId?: string): Promise<GenerationResult> {
   const { data: { session }, error } = await client().auth.getSession();
   if (error || !session) throw new Error('Sign in to generate outfits.');
   const api = process.env.EXPO_PUBLIC_API_URL;
@@ -24,7 +24,7 @@ export async function generateOutfits(style: string | null, occasion: string | n
   const response = await fetch(`${api}/v1/outfits/generate`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ style, occasion, limit: 6, exclude }),
+    body: JSON.stringify({ style, occasion, limit: 6, exclude, prospective_id: prospectiveId }),
   });
   const result = await response.json();
   if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Unable to generate outfits. Try again.');

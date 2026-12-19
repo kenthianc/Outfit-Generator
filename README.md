@@ -4,7 +4,7 @@ A personal AI-powered mobile wardrobe, outfit stylist, virtual fitting room, out
 
 ## Development status
 
-Phase 4 complete in local development: outfit generation MVP (v0.4.0). The application uses each user's real wardrobe to generate ranked outfit combinations, with style and occasion filters, color matching, profile preferences, alternate combinations and persistent saved outfits and favorites.
+Phase 6 complete in local development: Try Before You Buy (v0.6.0). The application supports private digital wardrobe images, outfit generation, local GPU virtual try-on, and prospective purchases that can be compared with owned clothing.
 
 - [Project blueprint and development checklist](docs/project-blueprint.md)
 
@@ -101,3 +101,53 @@ Sample clothing imagery lives in `mobile/assets/wardrobe/`. Created using built-
 - Verified filters, missing-item handling, alternate generation, no fabricated garment IDs, idempotent save, favorite updates, saved-item snapshot retention, deletion and cross-user isolation through local API tests. The bounded search ranked a 200-item test collection in about 0.58 seconds on the development machine.
 - Mobile-sized browser verification passed real wardrobe generation, style and occasion filtering, saving, adding a favorite, restoring saved results after reload, assigning an outfit in the planner preview, showing that planned outfit on Home, and deleting a saved look with its planner assignment.
 - ESLint, TypeScript, and web/Android/iOS bundle exports passed. Native-device testing and hosted deployment are pending.
+
+## Phase 5 virtual try-on
+
+- Upload and manage private personal photographs in Studio → Try on or Profile → Personal photographs. Select a photo and one or more supported wardrobe garments, or choose a saved outfit. The model previews tops, bottoms, one-piece garments and outer layers (including blazers), with up to three sequential garment applications. The fitting room indicates unsupported shoes, accessories and full suit sets and omits them from the local preview.
+- The local FASHN VTON 1.5 model runs without per-generation API fees. The RTX 2060 (6 GB VRAM) was verified at native 576 × 864 resolution using FP16 weights, CPU pose detection and CPU human parsing, with 30 sampling steps. Lower resolution and fewer steps can be configured if needed. The native-resolution one-garment smoke test took about 76 seconds of diffusion sampling, plus model loading and preprocessing.
+- The fitting-room API creates idempotent user-owned preview records, processes jobs asynchronously, persists queued/processing/ready/failed state and completed garment counts, and permits failed or stale jobs to be retried. Successful previews can be saved, viewed alongside the original and deleted. Personal and generated images are private owner-scoped storage objects. Deleting a personal photo cleans up its derived previews; account deletion removes all private images before clearing records.
+- Generation happens in a separate inference process. Personal photos are normalized to JPEG for upload, and temporary inputs and outputs are cleaned up after inference. The local worker uses the downloaded model weights and has no hosted image-generation provider configured. AI results approximate appearance and may alter garment details, pose or background, particularly when sequentially applying multiple garments.
+- The open-source [FASHN VTON 1.5 repository](https://github.com/fashn-AI/fashn-vton-1.5) provides the inference architecture and weights. Its [human parser component](https://huggingface.co/fashn-ai/fashn-human-parser) has a separate license to review before commercial distribution.
+
+### Local model installation (Windows, NVIDIA CUDA)
+
+The model is already installed on this development machine. Reproduce the setup from the repo root using Python 3.12 and a compatible NVIDIA driver. This is separate from the Python 3.14 FastAPI environment.
+
+```powershell
+git clone https://github.com/fashn-AI/fashn-vton-1.5.git backend/local-data/fashn-vton
+git -C backend/local-data/fashn-vton checkout 194a30deb69ebf9acc445a13a8695a0d85aa16ea
+py -V:3.12 -m venv backend/local-data/vton-venv
+$vtonPython = 'backend/local-data/vton-venv/Scripts/python.exe'
+& $vtonPython -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+& $vtonPython -m pip install -r backend/vton-requirements.txt
+& $vtonPython -m pip install --no-deps -e backend/local-data/fashn-vton
+& $vtonPython backend/local-data/fashn-vton/scripts/download_weights.py --weights-dir backend/local-data/fashn-weights
+```
+
+Model weights and runtime files are under the Git-ignored `backend/local-data/` directory. The pose model intentionally uses CPU ONNX Runtime to conserve GPU memory. To enable local inference, set `VTON_ENABLED=1`, `VTON_DEVICE=cuda`, `VTON_HEIGHT=864`, `VTON_WIDTH=576`, `VTON_STEPS=30` and `HF_HUB_OFFLINE=1` in `backend/.env.local` after successful setup. The default executable and weights paths use the directory structure above; set `VTON_PYTHON` and `VTON_WEIGHTS_DIR` when installing elsewhere. Restart FastAPI after changing the settings.
+
+### Phase 5 verification
+
+- Private personal photo upload and signed-image access, cross-user photo and try-on job isolation, idempotent queue, garment processing order and deletion guards passed local API tests.
+- CUDA availability and model import verified. Both reduced-resolution and native-resolution GPU-generated single-garment previews succeeded; native-resolution sample fidelity was better.
+- The mobile-sized browser uploaded a personal test photo, selected a bottom and top from the real wardrobe, queued a native-resolution preview, observed both garment steps, and displayed and saved the generated image. The two-garment job took 192 seconds end to end on the RTX 2060.
+- Original-photo comparison and saved-preview persistence after reload passed. Deleting the personal photo removed its derived preview record and stored image. Temporary test accounts and images were removed after verification.
+- ESLint, TypeScript, and web/Android/iOS bundle exports passed. Physical-device camera and hosted deployment remain pending.
+
+
+## Phase 6 try before you buy
+
+- Open Wardrobe and choose Wishlist, or navigate from Profile. Add a prospective purchase using a product photo downloaded from a shopping site or a screenshot. The wardrobe image pipeline removes backgrounds and suggests categories and colors. The link, price, three-letter currency and shopping notes are optional and editable. Product links open the original website.
+- The existing clothing record and private image paths are shared by the owned wardrobe and wishlist. The ownership field identifies prospective items. Mark purchased transfers the same item into the wardrobe and records the purchase date; the Purchased tab shows acquired wishlist items. This preserves photos, saved outfit links and preview history.
+- Studio Compare selects one prospective piece and generates complete combinations containing that piece and at least one owned garment. Style, occasion and alternative generation work using the existing matching engine. Normal generation uses owned items only. Saved mixed outfits display wishlist labels and appear in the planner after all their pieces are owned.
+- Virtual try-on supports eligible wishlist pieces individually or alongside owned garments. Choose two completed previews of the same personal photograph to compare their images side by side. Local model categories and limitations remain as described in Phase 5.
+- Shopping records use existing owner-scoped row and storage access policies. The migration adds product metadata and extends saved outfit and try-on validation to both ownership types. Product import uses gallery or camera uploads; price and product link are entered manually.
+
+### Phase 6 verification
+
+- Local migration applied without resetting the database. API tests verified ordinary owned-only generation, required wishlist-item comparisons, cross-account read/update and compare isolation, mixed outfit saving, and mixed try-on queue validation.
+- A mobile-sized browser imported a sample product image, completed real background removal and category/color suggestions, persisted product link, price and notes, and transferred the same item into the Purchased view and owned wardrobe.
+- Two real native-resolution local GPU jobs completed successfully. The wishlist shirt with owned trousers took 172 seconds end to end. A second shirt-only preview completed after the first queued job, and the browser showed the actual images side by side and saved a preview.
+- Purchase transfer preserved the original image path, metadata, saved outfit references and generated preview history. The acquired item became available to ordinary outfit generation. Temporary test accounts and private images were removed.
+- ESLint, TypeScript and web/Android/iOS bundle exports passed. Physical device and hosted deployment testing remain pending.

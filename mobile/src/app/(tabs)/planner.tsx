@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, OutfitCard, Screen, Section, ui } from '../../components/ui';
 import { useOutfits } from '../../lib/outfits';
+import { useWardrobe } from '../../lib/wardrobe';
 import { useRouter } from 'expo-router';
 
 function localDateKey(date: Date) {
@@ -11,7 +12,9 @@ function localDateKey(date: Date) {
 export default function Planner() {
   const [start] = useState(() => new Date());
   const [selected, setSelected] = useState(localDateKey(start));
-  const { planned, plan, saved } = useOutfits();
+  const { planned, plan, saved: allSaved } = useOutfits();
+  const { items } = useWardrobe();
+  const saved = allSaved.filter(outfit => outfit.items.every(piece => items.some(item => item.id === piece.id && item.image_status !== "deleting")));
   const router = useRouter();
   const dates = Array.from({ length: 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
   const current = saved.find(outfit => outfit.id === planned[selected]);

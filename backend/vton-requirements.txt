@@ -1,0 +1,11 @@
+# Install into the separate Python 3.12 virtual try-on environment.
+# Install CUDA-enabled PyTorch 2.8 and torchvision 0.23 before these dependencies.
+safetensors==0.8.0
+huggingface-hub==0.36.0
+opencv-python==5.1.0.95
+tqdm==4.70.2
+einops==0.8.2
+onnxruntime==1.32.0
+matplotlib==3.11.2
+transformers==4.57.3
+fashn-human-parser==0.1.1

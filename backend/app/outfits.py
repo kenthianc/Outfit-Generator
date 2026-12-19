@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
@@ -14,6 +15,7 @@ router = APIRouter(prefix='/v1/outfits', tags=['outfits'])
 class GenerateRequest(BaseModel):
     style: Literal['Casual', 'Smart casual', 'Minimalist', 'Streetwear', 'Old money', 'Formal', 'Business casual', 'Sporty'] | None = None
     occasion: Literal['Everyday', 'Dinner', 'Weekend', 'Work', 'Event'] | None = None
+    prospective_id: UUID | None = None
     limit: int = Field(default=6, ge=1, le=8)
     exclude: list[str] = Field(default_factory=list, max_length=100)
 
@@ -45,6 +47,17 @@ def generate(request: GenerateRequest, authorization: str | None = Header(defaul
                 if len(page) < page_size:
                     break
                 offset += page_size
+            if request.prospective_id:
+                product = client.get('/rest/v1/clothing_items', params={
+                    'id': f'eq.{request.prospective_id}', 'user_id': f'eq.{user_id}',
+                    'ownership': 'eq.prospective', 'image_status': 'in.(pending,processing,ready,failed)',
+                    'category': 'neq.Uncategorized',
+                    'select': 'id,name,category,color,swatch,styles,occasions,image_status',
+                })
+                product.raise_for_status()
+                if not product.json():
+                    raise HTTPException(404, 'Wishlist item is unavailable or needs categorization.')
+                items.extend(product.json())
         except httpx.HTTPError as failure:
             raise HTTPException(503, 'Unable to load your wardrobe. Try again.') from failure
-        return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude)
+        return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude, str(request.prospective_id) if request.prospective_id else None)

@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { Image, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Chip, colors, ui } from './ui';
 import { FormField } from './form-field';
 import { clothingCategories, emptyFields, type ClothingFields, type ClothingItem, useWardrobe } from '../lib/wardrobe';
 import { occasions, styles } from '../lib/demo';
 
-export function ClothingEditor({ id, item, onClose }: { id: string; item?: ClothingItem; onClose: () => void }) {
-  const { save, retry, remove } = useWardrobe();
+export function ClothingEditor({ id, item, onClose, prospective = false }: { id: string; item?: ClothingItem; onClose: () => void; prospective?: boolean }) {
+  const { save, retry, remove, purchase } = useWardrobe();
   const [fields, setFields] = useState<ClothingFields>(() => item ? { name: item.name, category: item.category, color: item.color, swatch: item.swatch, brand: item.brand, size: item.size, material: item.material, styles: item.styles, occasions: item.occasions } : { ...emptyFields });
+  const shopping = item?.ownership === 'prospective' || (!item && prospective);
+  const [url, setUrl] = useState(item?.product_url ?? '');
+  const [price, setPrice] = useState(item?.price?.toString() ?? '');
+  const [currency, setCurrency] = useState(item?.currency ?? 'PHP');
+  const [notes, setNotes] = useState(item?.shopping_notes ?? '');
+  const [confirmPurchase, setConfirmPurchase] = useState(false);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,8 +45,10 @@ export function ClothingEditor({ id, item, onClose }: { id: string; item?: Cloth
     if (!fields.name.trim()) { setError('Enter a name for your clothing item.'); return; }
     if (needsPhoto && !asset) { setError('Choose or take a clothing photo first.'); return; }
     if (!/^#[0-9a-f]{6}$/i.test(fields.swatch)) { setError('Enter a valid hex color, such as #858585.'); return; }
+    if (shopping && url.trim() && !/^https?:\/\/[^\s]+$/i.test(url.trim())) { setError('Enter an HTTP or HTTPS product link.'); return; }
+    if (shopping && (!/^[A-Z]{3}$/.test(currency.trim().toUpperCase()) || (price.trim() && !/^\d{1,10}(\.\d{1,2})?$/.test(price.trim())))) { setError('Enter a three-letter currency and a valid nonnegative price.'); return; }
     setBusy(true); setError('');
-    try { await save(id, { ...fields, name: fields.name.trim(), color: fields.color.trim(), brand: fields.brand.trim(), size: fields.size.trim(), material: fields.material.trim() }, asset); onClose(); }
+    try { await save(id, { ...fields, name: fields.name.trim(), color: fields.color.trim(), brand: fields.brand.trim(), size: fields.size.trim(), material: fields.material.trim() }, asset, shopping ? { product_url: url.trim(), price: price.trim() ? Number(price) : null, currency: currency.trim().toUpperCase(), shopping_notes: notes.trim() } : undefined); onClose(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to save this item. Try again.'); }
     finally { setBusy(false); }
   }
@@ -60,8 +68,15 @@ export function ClothingEditor({ id, item, onClose }: { id: string; item?: Cloth
     finally { setBusy(false); }
   }
 
+  async function markPurchased() {
+    setBusy(true); setError('');
+    try { await purchase(id); onClose(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to mark purchased.'); }
+    finally { setBusy(false); }
+  }
+
   return <Modal transparent visible animationType="fade" onRequestClose={() => { if (!busy) onClose(); }}><View style={s.overlay}><View style={s.modal}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-    <Text style={ui.title}>{item ? 'Edit clothing' : 'Add clothing'}</Text>
+    <Text style={ui.title}>{shopping ? (item ? 'Edit wishlist item' : 'Add prospective purchase') : (item ? 'Edit clothing' : 'Add clothing')}</Text>
     {image ? <Image source={{ uri: image }} style={s.image} resizeMode="contain" accessibilityLabel="Clothing photo preview" /> : <View style={s.emptyPhoto}><Text style={ui.body}>Select a clear photo of one clothing item.</Text></View>}
     {item?.processedUri && <View style={ui.row}><Chip label="Background removed" selected={!original} onPress={() => setOriginal(false)} /><Chip label="Original" selected={original} onPress={() => setOriginal(true)} /></View>}
     {needsPhoto && <View style={ui.row}><View style={{ flex: 1 }}><Button label="Gallery" icon="images-outline" secondary onPress={() => pick(false)} disabled={busy} /></View><View style={{ flex: 1 }}><Button label="Camera" icon="camera-outline" secondary onPress={() => pick(true)} disabled={busy} /></View></View>}
@@ -74,11 +89,25 @@ export function ClothingEditor({ id, item, onClose }: { id: string; item?: Cloth
       <FormField label="Brand" placeholder="Optional" value={fields.brand} onChangeText={value => field('brand', value)} editable={!busy && !isProcessing} />
       <FormField label="Size" placeholder="Optional" value={fields.size} onChangeText={value => field('size', value)} editable={!busy && !isProcessing} />
       <FormField label="Material" placeholder="Optional" value={fields.material} onChangeText={value => field('material', value)} editable={!busy && !isProcessing} />
+      {shopping && <>
+        <Text style={ui.body}>Save a product photo or screenshot from a shopping website, then attach its link and price.</Text>
+        <FormField label="Product link" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={2000} editable={!busy && !isProcessing} />
+        <FormField label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" editable={!busy && !isProcessing} />
+        <FormField label="Currency" value={currency} onChangeText={setCurrency} autoCapitalize="characters" maxLength={3} editable={!busy && !isProcessing} />
+        <FormField label="Shopping notes" value={notes} onChangeText={setNotes} maxLength={1000} multiline editable={!busy && !isProcessing} />
+      </>}
+      {item?.purchased_at && <Text style={ui.small}>Purchased {new Date(item.purchased_at).toLocaleDateString()}</Text>}
+      {item?.product_url && <Button label="Open product website" secondary disabled={busy} onPress={() => { void Linking.openURL(item.product_url).catch(() => setError('Unable to open product link.')); }} />}
       <Text style={ui.name}>Styles</Text><View style={ui.row}>{styles.map(style => <Chip key={style} label={style} selected={fields.styles.includes(style)} onPress={() => { if (!busy && !isProcessing) toggle('styles', style); }} />)}</View>
       <Text style={ui.name}>Occasions</Text><View style={ui.row}>{occasions.map(occasion => <Chip key={occasion} label={occasion} selected={fields.occasions.includes(occasion)} onPress={() => { if (!busy && !isProcessing) toggle('occasions', occasion); }} />)}</View>
     </>}
     {error ? <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text> : null}
     {item?.image_status !== 'deleting' && <Button label={busy ? 'Saving / processing…' : needsPhoto ? 'Save and process' : 'Save changes'} disabled={busy || isProcessing} onPress={submit} />}
+    {shopping && item && ['ready', 'pending', 'failed'].includes(item.image_status) && (confirmPurchase ? <>
+      <Text style={ui.body}>Move this item into your owned wardrobe using its saved details and photos?</Text>
+      <Button label="Confirm purchase" disabled={busy} onPress={markPurchased} />
+      <Button label="Cancel purchase" secondary disabled={busy} onPress={() => setConfirmPurchase(false)} />
+    </> : <Button label="Mark purchased" secondary disabled={busy} onPress={() => setConfirmPurchase(true)} />)}
     {canRetry && <Button label={isProcessing ? 'Retry stalled processing' : 'Retry image processing'} secondary disabled={busy} onPress={runRetry} />}
     {item && (confirmDelete ? <><Text style={s.error}>Permanently remove this clothing item and its photos?</Text><Button label="Confirm delete" disabled={busy} onPress={deleteItem} /><Button label="Cancel deletion" secondary disabled={busy} onPress={() => setConfirmDelete(false)} /></> : <Button label={item.image_status === 'deleting' ? 'Retry deletion' : 'Delete item'} secondary disabled={busy} onPress={() => setConfirmDelete(true)} />)}
     <Button label="Close" secondary disabled={busy} onPress={onClose} />

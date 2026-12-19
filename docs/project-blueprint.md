@@ -109,13 +109,12 @@ The following logical schema is the starting point for versioned migrations in t
 | Table | Main fields | Phase |
 |---|---|---|
 | profiles | user_id (PK), display_name, size_preferences, preferred_styles, preferred_colors, timezone, created_at, updated_at | 2 |
-| clothing_items | id, user_id, name, ownership (owned/prospective), category, color, secondary_colors, brand, size, material, styles, occasions, original_image_path, processed_image_path, thumbnail_path, product_url, price, currency, archived_at | 3, 6 |
+| clothing_items | id, user_id, name, ownership (owned/prospective), category, color, secondary_colors, brand, size, material, styles, occasions, original_image_path, processed_image_path, thumbnail_path, product_url, price, currency, shopping_notes, purchased_at, archived_at | 3, 6 |
 | outfits | id, user_id, signature, name, occasion, style, rationale, favorite, created_at | 4 |
 | outfit_items | outfit_id, clothing_item_id (nullable when deleted), user_id, slot, position, item_snapshot | 4 |
-| personal_photos | id, user_id, image_path, created_at | 5 |
-| image_jobs | id, user_id, kind, target_id, status, idempotency_key, attempt_count, provider_job_id, error_code, created_at, updated_at | 3, 5 |
-| try_on_results | id, user_id, personal_photo_id, outfit_id (optional), job_id, input_item_ids, result_image_path, saved, created_at | 5 |
-| wishlist_entries | id, user_id, clothing_item_id, status, notes, added_at, purchased_at | 6 |
+| personal_photos | id, user_id, name, status, image_path, created_at | 5 |
+| try_on_results | id, user_id, personal_photo_id, outfit_id (optional), item_ids, item_snapshot, provider, status, processing_token, completed_steps, processing_error, image_path, saved, created_at, updated_at | 5 |
+| Wishlist | Stored in clothing_items using ownership, shopping_notes and purchased_at | 6 |
 | outfit_feedback | id, user_id, outfit_id, reaction, created_at | 7 |
 | outfit_schedule | id, user_id, outfit_id, planned_date, occasion, notes | 8 |
 | outfit_wear_events | id, user_id, outfit_id, worn_at, garment_snapshot | 8 |
@@ -127,8 +126,7 @@ erDiagram
     OUTFITS ||--|{ OUTFIT_ITEMS : contains
     CLOTHING_ITEMS ||--o{ OUTFIT_ITEMS : referenced_by
     PROFILES ||--o{ PERSONAL_PHOTOS : uploads
-    PROFILES ||--o{ IMAGE_JOBS : requests
-    IMAGE_JOBS ||--o| TRY_ON_RESULTS : produces
+    PROFILES ||--o{ TRY_ON_RESULTS : requests
     PERSONAL_PHOTOS ||--o{ TRY_ON_RESULTS : source
     OUTFITS o|--o{ TRY_ON_RESULTS : previews
     CLOTHING_ITEMS ||--o| WISHLIST_ENTRIES : listed_as
@@ -157,8 +155,11 @@ Supabase supplies standard CRUD for the user-owned tables. Versioned FastAPI end
 | Supabase `clothing_items.image_status` | Persist and retrieve wardrobe processing state (general-purpose image jobs follow in Phase 5) | 3 |
 | POST /v1/outfits/generate | Generate ranked outfits from authenticated wardrobe, filters and previously returned signatures | 4 |
 | Supabase RPC `save_outfit` | Atomically save a deduplicated owned-garment combination and its snapshot metadata | 4 |
-| POST /v1/try-on | Queue a preview with personal photo and garment or outfit IDs | 5 |
-| POST /v1/shopping/compare | Assess a prospective item against owned garments | 6, 9 |
+| POST /v1/try-on | Queue an asynchronous preview with personal photo and garment or outfit IDs | 5 |
+| GET /v1/try-on/config | Check local try-on model availability and supported categories | 5 |
+| POST /v1/try-on/{id}/retry | Retry failed or stale preview jobs | 5 |
+| POST /v1/outfits/generate (optional prospective_id) | Generate combinations with one prospective item and owned garments | 6 |
+| Shopping analytics | Duplicate detection, purchase value and compatible-item counts | 9 |
 | POST /v1/stylist | Get styling advice grounded in owned clothes and feedback | 7 |
 | Supabase RPC `delete_my_account` | Delete the authenticated account and its profile; future phases extend storage cleanup | 2 |
 
@@ -176,7 +177,7 @@ Use validated JSON schemas, meaningful HTTP status codes, structured errors and 
 
 Outfit matching first creates combinations with compatible slots (top and bottom, or a one-piece; optional outerwear, footwear and accessories). Scoring favors requested occasion, color harmony, style compatibility and preferences. An outfit can show missing optional pieces transparently when inventory is limited. New alternatives should diversify the results while respecting the same filters.
 
-Virtual try-on starts with one garment and expands to an ordered sequence of compatible garments or a provider-validated multi-garment input. Full outfit quality must be tested for preservation of earlier garments, body shape and identity. Preview imagery estimates appearance; users still select sizing based on actual measurements.
+Phase 5 uses locally installed FASHN VTON 1.5 with separate CUDA inference environment, CPU human parsing and pose detection, native-resolution 576 × 864 preview and sequential applications of up to three clothing garments. Results support tops, bottoms, one-pieces and outer layers. The local model omits footwear, accessories and full suit sets. Preview imagery estimates appearance; users select sizing based on actual measurements. A hosted provider supporting additional categories remains a future integration option.
 
 ### Personal-use cost estimate (USD, verified December 18, 2026)
 
