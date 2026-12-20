@@ -3,23 +3,28 @@
     "name": "Outfit Generator",
     "slug": "outfit-generator",
     "scheme": "outfit-generator",
-    "version": "0.8.0",
+    "version": "1.0.0",
     "plugins": [
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      ["expo-image-picker", {
-        "photosPermission": "Allow Outfit Generator to choose private wardrobe and personal try-on photos.",
-        "cameraPermission": "Allow Outfit Generator to take wardrobe and personal try-on photos.",
-        "microphonePermission": false
-      }]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Outfit Generator to choose private wardrobe and personal try-on photos.",
+          "cameraPermission": "Allow Outfit Generator to take wardrobe and personal try-on photos.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-system-ui"
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.outfitgenerator.personal"
+      "bundleIdentifier": "com.outfitgenerator.personal",
+      "buildNumber": "10"
     },
     "android": {
       "package": "com.outfitgenerator.personal",
@@ -29,10 +34,17 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 10,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "backgroundColor": "#F9F7F2"
   }
 }

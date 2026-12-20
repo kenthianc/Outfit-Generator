@@ -133,7 +133,7 @@ export default function Planner() {
       {rankedItems.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/wardrobe', params: { view: 'owned', item: item.id } })} style={[ui.panel, s.usageRow]}>
         {item.imageUri ? <Image source={{ uri: item.imageUri }} style={s.thumbnail} resizeMode="contain" accessibilityLabel={item.name} /> : <View style={s.thumbnail}><Ionicons name="shirt-outline" size={25} color={colors.olive} /></View>}
         <View style={{ flex: 1, gap: 4 }}><Text style={ui.name}>{item.name}</Text><Text style={ui.small}>{usage[item.id] ? 'Last worn ' + formatDate(usage[item.id].lastWorn) : 'No wear records yet'}</Text></View>
-        <View style={{ alignItems: 'center' }}><Text style={s.stat}>{usage[item.id]?.count ?? 0}</Text><Text style={ui.small}>wears</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={s.stat}>{usage[item.id]?.count ?? 0}</Text><Text style={ui.small}>{usage[item.id]?.count === 1 ? 'wear' : 'wears'}</Text></View>
       </Pressable>)}
     </>}
     <Modal visible={Boolean(wearToRemove)} transparent animationType="fade" onRequestClose={() => { if (!busy) setWearToRemove(undefined); }}><View style={s.overlay}><View style={ui.panel}>

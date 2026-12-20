@@ -26,7 +26,10 @@ def generate(request: GenerateRequest, authorization: str | None = Header(defaul
     return rank_outfits(items, profile, request.style, request.occasion, request.limit, request.exclude, str(request.prospective_id) if request.prospective_id else None, feedback)
 
 
-def load_context(authorization, prospective_id=None):
+def load_context(authorization, prospective_id=None, shopping_details=False):
+    fields = 'id,name,category,color,swatch,styles,occasions,image_status'
+    if shopping_details:
+        fields += ',brand,size,material,price,currency,image_fingerprint,original_image_path,thumbnail_path'
     with supabase_client(authorization) as client:
         try:
             user = client.get('/auth/v1/user')
@@ -43,7 +46,7 @@ def load_context(authorization, prospective_id=None):
                 response = client.get('/rest/v1/clothing_items', params={
                     'user_id': f'eq.{user_id}', 'ownership': 'eq.owned',
                     'image_status': 'in.(pending,processing,ready,failed)', 'category': 'neq.Uncategorized',
-                    'select': 'id,name,category,color,swatch,styles,occasions,image_status',
+                    'select': fields,
                     'order': 'id', 'limit': page_size, 'offset': offset,
                 })
                 response.raise_for_status()
@@ -77,7 +80,7 @@ def load_context(authorization, prospective_id=None):
                     'id': f'eq.{prospective_id}', 'user_id': f'eq.{user_id}',
                     'ownership': 'eq.prospective', 'image_status': 'in.(pending,processing,ready,failed)',
                     'category': 'neq.Uncategorized',
-                    'select': 'id,name,category,color,swatch,styles,occasions,image_status',
+                    'select': fields,
                 })
                 product.raise_for_status()
                 if not product.json():

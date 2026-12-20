@@ -4,9 +4,10 @@ A personal AI-powered mobile wardrobe, outfit stylist, virtual fitting room, out
 
 ## Development status
 
-Phase 8 complete in local development: persistent outfit planner (v0.8.0). The application now stores calendar plans and day-based wear records, displays outfit history, and calculates wardrobe usage from the wear log.
+Phase 10 Android personal release available (v1.0.0). All seven core modules are implemented. The signed ARM64 APK was installed and tested on a physical Android phone, including real gallery upload and GPU virtual try-on. Keep the PC services running and connect using USB forwarding. Native iOS installation and physical camera capture remain pending. See the personal release guide for the APK, verification and setup details.
 
 - [Project blueprint and development checklist](docs/project-blueprint.md)
+- [Personal release guide](docs/personal-release.md)
 
 ## Run locally (Windows PowerShell)
 
@@ -185,3 +186,21 @@ Model weights and runtime files are under the Git-ignored `backend/local-data/` 
 - The mobile-sized browser scheduled today's look, rescheduled it to tomorrow, reloaded to confirm persistence, navigated across the year boundary and returned to today, then marked a look worn. History included both the new and earlier records. Usage showed two wears for shared clothing, one for each distinct top, and retained counts after reload.
 - Removing today's wear record left the schedule intact, reduced shared garment counts from two to one, and reset the newly worn top to zero. Removing today's plan left the following day's plan intact. Temporary test accounts and private images were deleted.
 - ESLint, TypeScript, Python compilation and web/Android/iOS bundle exports passed. Physical-device and hosted deployment testing remain pending.
+
+
+## Phase 9 smart shopping assistant
+
+- Open Wardrobe > Shopping assistant, Profile > Smart shopping assistant, or Evaluate purchase from a wishlist item. Select a prospective piece and assess it against the owned wardrobe. The existing outfit generation engine evaluates a bounded collection of valid combinations containing the selected item.
+- The color compatibility percentage is the share of all evaluated combinations that have complete color tags and for which every color pair satisfies the existing harmony heuristic; combinations with missing color tags are reported separately and do not count as coordinated. The assistant reports the number of coordinated combinations and unique owned pieces in those combinations, shows example outfits, and links to the existing comparison and fitting room. Recorded price divided by coordinated combinations is an estimated price per available combination based on this search; it is independent of actual future wear.
+- Potential duplicate detection combines garment category, description, color, brand, material and size with exact uploaded-photo SHA-256 matching and a lightweight perceptual difference hash. Similar-photo signals require compatible image sources, color and aspect ratio. These signals highlight possible duplicates for review, and their reasons are shown in the UI. They cannot establish product identity.
+- New garment processing stores a fingerprint with the processed image record. Older photos receive fingerprints on demand when assessed; each comparison backfills at most 24 uncached owned items in the same category, prioritized by metadata similarity, and stops starting further backfill reads after an eight-second time budget. Previously cached fingerprints can be checked without another image download. The UI reports photo comparison coverage. Metadata matching remains available if an image cannot be read.
+- Purchase history is recorded automatically when a wishlist piece is acquired. The migration backfills previously purchased pieces. Editing an acquired item's recorded price, currency or name updates the corresponding purchase record. Removing a purchased garment keeps its purchase record for spending summaries, and archived records can be removed from the assistant.
+- Spending totals show recorded prices by currency for all time and the current month in the user's calendar timezone. Wishlist value is shown separately. Items without recorded prices are counted explicitly and omitted from numeric sums. There is no exchange-rate conversion. The owner-scoped summary uses PostgreSQL numeric aggregation and the private purchase ledger is removed with the account.
+
+### Phase 9 verification
+
+- The migration applied locally while preserving existing data. A real image processing job stored its fingerprint. A previously uploaded wardrobe photo was backfilled and the assistant found an exact-photo match. A resized and recompressed sample also produced a similar-photo signal; metadata-only fallback and unrelated-category rejection passed.
+- API comparisons returned wardrobe-owned combinations containing the requested prospective piece and coordinated combination counts. An untagged color did not count as a coordinated combination. Cross-account comparison and purchase-history access were denied.
+- Purchase totals used exact numeric aggregation, separated PHP and USD, retained a purchase after its garment was deleted, and distinguished missing prices from recorded prices.
+- A mobile-sized browser evaluated a wishlist sample, displayed two coordinated combinations, three compatible owned pieces, the duplicate warning and its photo/metadata reasons. It then marked another wishlist piece purchased, updated its recorded price, recalculated spending and wishlist totals, removed an archived purchase with confirmation, and retained the corrected totals after reload.
+- Temporary test accounts, private photos and purchase ledgers were removed. ESLint, TypeScript, Python compilation and web/Android/iOS bundle exports passed. Physical-device and hosted deployment testing remain pending.

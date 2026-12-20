@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { useAuth } from './auth';
@@ -37,13 +38,13 @@ async function readLibrary(userId: string) {
   const photos: PersonalPhoto[] = [];
   const results: TryOnResult[] = [];
   for (let start = 0; ; start += 100) {
-    const { data, error } = await client().from('personal_photos').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(start, start + 99);
+    const { data, error } = await client().from('personal_photos').select('id,name,user_id,status,image_path').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(start, start + 99);
     if (error) throw new Error(error.message);
     photos.push(...data as PersonalPhoto[]);
     if (data.length < 100) break;
   }
   for (let start = 0; ; start += 100) {
-    const { data, error } = await client().from('try_on_results').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(start, start + 99);
+    const { data, error } = await client().from('try_on_results').select('id,personal_photo_id,outfit_id,item_ids,item_snapshot,status,processing_error,completed_steps,saved,image_path,created_at').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(start, start + 99);
     if (error) throw new Error(error.message);
     results.push(...data as TryOnResult[]);
     if (data.length < 100) break;
@@ -147,6 +148,12 @@ export function TryOnProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [userId]);
 
+  useEffect(() => {
+    if (!userId) return;
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 45 * 60 * 1000);
+    return () => { listener.remove(); clearInterval(timer); };
+  }, [userId, refresh]);
   const running = results.some(result => result.status === 'queued' || result.status === 'processing');
   useEffect(() => { if (!running) return; const timer = setInterval(() => { void refresh(); }, 4000); return () => clearInterval(timer); }, [running, refresh]);
 

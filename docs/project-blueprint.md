@@ -115,6 +115,7 @@ The following logical schema is the starting point for versioned migrations in t
 | personal_photos | id, user_id, name, status, image_path, created_at | 5 |
 | try_on_results | id, user_id, personal_photo_id, outfit_id (optional), item_ids, item_snapshot, provider, status, processing_token, completed_steps, processing_error, image_path, saved, created_at, updated_at | 5 |
 | Wishlist | Stored in clothing_items using ownership, shopping_notes and purchased_at | 6 |
+| shopping_purchases | user_id, source_item_id, nullable clothing_item_id, name, price, currency, purchased_at | 9 |
 | outfit_feedback | user_id, signature, item_ids, reaction, updated_at | 7 |
 | outfit_schedule | user_id, planned_date, outfit_id, created_at | 8 |
 | outfit_wear_events | user_id, worn_date, nullable outfit_id, outfit_snapshot, recorded_at | 8 |
@@ -159,7 +160,8 @@ Supabase supplies standard CRUD for the user-owned tables. Versioned FastAPI end
 | GET /v1/try-on/config | Check local try-on model availability and supported categories | 5 |
 | POST /v1/try-on/{id}/retry | Retry failed or stale preview jobs | 5 |
 | POST /v1/outfits/generate (optional prospective_id) | Generate combinations with one prospective item and owned garments | 6 |
-| Shopping analytics | Duplicate detection, purchase value and compatible-item counts | 9 |
+| POST /v1/shopping/compare | Potential duplicates, coordinated outfit coverage, compatible-item counts, recorded price per combination | 9 |
+| Supabase RPC shopping_summary | Owner-scoped purchase and wishlist totals by currency and recent purchase history | 9 |
 | POST /v1/stylist | Get styling advice grounded in owned clothes and feedback | 7 |
 | Supabase RPC `delete_my_account` | Delete the authenticated account and its profile; future phases extend storage cleanup | 2 |
 

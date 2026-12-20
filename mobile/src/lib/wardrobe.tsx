@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
@@ -30,24 +30,33 @@ export function newClothingId() { return randomUUID(); }
 
 export async function imageBytes(asset: ImagePickerAsset) {
   const context = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > 1200) context.resize(asset.width >= asset.height ? { width: 1200 } : { height: 1200 });
-  const rendered = await context.renderAsync();
   try {
-    const result = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
-    const bytes = Platform.OS === 'web' ? await (await fetch(result.uri)).arrayBuffer() : await new File(result.uri).arrayBuffer();
-    if (bytes.byteLength > 6 * 1024 * 1024) throw new Error('Choose a photo smaller than 6 MB.');
-    return bytes;
-  } finally {
-    rendered.release();
-    context.release();
-  }
+    if (Math.max(asset.width, asset.height) > 1200) context.resize(asset.width >= asset.height ? { width: 1200 } : { height: 1200 });
+    const rendered = await context.renderAsync();
+    try {
+      const { uri } = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
+      try {
+        const bytes = Platform.OS === 'web' ? await (await fetch(uri)).arrayBuffer() : await new File(uri).arrayBuffer();
+        if (bytes.byteLength > 6 * 1024 * 1024) throw new Error('Choose a photo smaller than 6 MB.');
+        return bytes;
+      } finally {
+        // Only the generated JPEG is temporary; preserve the selected original.
+        if (uri !== asset.uri) {
+          if (Platform.OS === 'web' && uri.startsWith('blob:')) URL.revokeObjectURL(uri);
+          else if (Platform.OS !== 'web') {
+            try { new File(uri).delete(); } catch { /* Cache cleanup is best effort. */ }
+          }
+        }
+      }
+    } finally { rendered.release(); }
+  } finally { context.release(); }
 }
 
 async function fetchItems(userId: string): Promise<ClothingItem[]> {
   const rows: ClothingItem[] = [];
   const pageSize = 100;
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await client().from('clothing_items').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1);
+    const { data, error } = await client().from('clothing_items').select('id,user_id,ownership,name,category,color,swatch,brand,size,material,styles,occasions,product_url,price,currency,shopping_notes,purchased_at,image_status,original_image_path,processed_image_path,thumbnail_path,processing_error,processing_started_at,created_at').eq('user_id', userId).order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1);
     if (error) throw error;
     rows.push(...data as ClothingItem[]);
     if (data.length < pageSize) break;
@@ -90,9 +99,12 @@ export async function deleteClothing(item: Pick<ClothingItem, 'id' | 'original_i
 }
 
 export async function deleteWardrobeForAccount(userId: string) {
-  const { data, error } = await client().from('clothing_items').select('id, original_image_path, processed_image_path, thumbnail_path').eq('user_id', userId);
-  if (error) throw error;
-  for (const item of data) await deleteClothing(item);
+  for (;;) {
+    const { data, error } = await client().from('clothing_items').select('id, original_image_path, processed_image_path, thumbnail_path').eq('user_id', userId).limit(100);
+    if (error) throw error;
+    if (!data.length) break;
+    for (const item of data) await deleteClothing(item);
+  }
 }
 
 type WardrobeContextValue = {
@@ -109,21 +121,34 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ClothingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestNumber = useRef(0);
   const refresh = useCallback(async () => {
     if (!userId) return;
-    try { setItems(await fetchItems(userId)); setError(''); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.'); }
-    finally { setLoading(false); }
+    const request = ++requestNumber.current;
+    try {
+      const result = await fetchItems(userId);
+      if (request === requestNumber.current) { setItems(result); setError(''); }
+    } catch (failure) {
+      if (request === requestNumber.current) setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.');
+    } finally {
+      if (request === requestNumber.current) setLoading(false);
+    }
   }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
-    let active = true;
-    void fetchItems(userId).then(result => { if (active) { setItems(result); setError(''); } })
-      .catch(failure => { if (active) setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    const request = ++requestNumber.current;
+    void fetchItems(userId).then(result => { if (request === requestNumber.current) { setItems(result); setError(''); } })
+      .catch(failure => { if (request === requestNumber.current) setError(failure instanceof Error ? failure.message : 'Could not load wardrobe.'); })
+      .finally(() => { if (request === requestNumber.current) setLoading(false); });
+    return () => { requestNumber.current += 1; };
   }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 45 * 60 * 1000);
+    return () => { listener.remove(); clearInterval(timer); };
+  }, [userId, refresh]);
   const processing = items.some(item => item.image_status === 'processing');
   useEffect(() => {
     if (!processing) return;

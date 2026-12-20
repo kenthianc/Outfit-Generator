@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOutfits, type Outfit, type SavedOutfit } from '../lib/outfits';
 import { useWardrobe, type ClothingItem } from '../lib/wardrobe';
 
-export const colors = { background: '#F9F7F2', paper: '#FFFFFF', ink: '#252820', muted: '#77786D', line: '#E7E3DA', olive: '#414B35', pale: '#E6E9DD', cream: '#F1ECE2' };
+export const colors = { background: '#F9F7F2', paper: '#FFFFFF', ink: '#252820', muted: '#66675C', line: '#E7E3DA', olive: '#414B35', pale: '#E6E9DD', cream: '#F1ECE2' };
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <SafeAreaView style={ui.safe} edges={['top', 'left', 'right']}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={ui.page}>{children}</ScrollView></SafeAreaView>;
+  return <SafeAreaView style={ui.safe} edges={['top', 'left', 'right']}><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={ui.page}>{children}</ScrollView></SafeAreaView>;
 }
 
 export function Header({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
@@ -84,7 +84,7 @@ export const ui = StyleSheet.create({
   button: { minHeight: 51, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.olive, paddingHorizontal: 14 },
   buttonText: { fontSize: 15, fontWeight: '600', color: '#fff' },
   secondaryButton: { backgroundColor: colors.pale },
-  chip: { backgroundColor: colors.paper, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: colors.line },
+  chip: { minHeight: 44, justifyContent: 'center', backgroundColor: colors.paper, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: colors.line },
   selectedChip: { backgroundColor: colors.olive, borderColor: colors.olive },
   chipText: { fontSize: 13, color: colors.ink, fontWeight: '500' },
   garmentCard: { borderRadius: 15, overflow: 'hidden', backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
@@ -100,7 +100,7 @@ export const ui = StyleSheet.create({
   pieceName: { fontSize: 11, fontWeight: '600', color: colors.ink },
   outfitBottom: { padding: 16, flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
   cardTitle: { fontSize: 21, color: colors.ink, fontFamily: 'serif', marginVertical: 4 },
-  iconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pale, borderRadius: 22 },
+  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pale, borderRadius: 22 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   panel: { backgroundColor: colors.paper, borderRadius: 17, padding: 17, borderWidth: 1, borderColor: colors.line, gap: 12 },
 });

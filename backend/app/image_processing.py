@@ -8,6 +8,8 @@ import numpy as np
 from PIL import Image, ImageOps
 from rembg import new_session, remove
 
+from .fashion_similarity import fingerprint
+
 
 MODEL_LOCK = Lock()
 CLIP_DIR = Path(__file__).resolve().parents[1] / 'local-data' / 'clip'
@@ -126,4 +128,4 @@ def process_clothing(content: bytes) -> dict:
             warning = 'Category suggestion unavailable. Choose the category manually or retry.'
         thumbnail = cutout.copy()
         thumbnail.thumbnail((300, 300))
-        return {'processed': png_bytes(cutout), 'thumbnail': png_bytes(thumbnail), 'category': category, 'color': color, 'swatch': swatch, 'warning': warning}
+        return {'processed': png_bytes(cutout), 'thumbnail': png_bytes(thumbnail), 'category': category, 'color': color, 'swatch': swatch, 'warning': warning, 'fingerprint': fingerprint(content, thumbnail)}

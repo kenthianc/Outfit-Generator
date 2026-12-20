@@ -112,7 +112,7 @@ def feedback_weights(feedback):
     return {item_id: 1.5 * total / (counts[item_id] + 2) for item_id, total in totals.items()}, exact
 
 
-def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(), required_id=None, feedback=()):
+def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(), required_id=None, feedback=(), summarize=False):
     eligible = [item for item in items if matches(item, style, occasion)]
     learned, exact = feedback_weights(feedback)
     scores = {item['id']: garment_score(item, style, occasion, profile) + learned.get(item['id'], 0) for item in eligible}
@@ -129,7 +129,10 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(),
         message = 'Add a top and bottom, a one-piece outfit, or a top and suit set to generate a look.'
         if style or occasion:
             message = 'There is no complete look matching these filters. Try a different style or occasion, or review your clothing tags.'
-        return {'results': [], 'has_more': False, 'message': message}
+        result = {'results': [], 'has_more': False, 'message': message}
+        if summarize:
+            result['shopping_stats'] = {'candidate_count': 0, 'coordinated_count': 0, 'unknown_color_count': 0, 'compatible_item_ids': [], 'score': 0}
+        return result
 
     def compatible_options(pieces, options, count):
         return sorted(options, key=lambda candidate: (candidate['id'] != required_id, -(scores[candidate['id']] + 1.5 * sum(harmony(candidate, item) for item in pieces) / len(pieces)), candidate['id']))[:count]
@@ -159,6 +162,16 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(),
                     if signature not in excluded:
                         candidates[signature] = (rank(pieces) + exact.get(signature, 0), pieces)
 
+    stats = None
+    if summarize:
+        known_colors = [pieces for _, pieces in candidates.values() if all(item.get('color', '').strip() for item in pieces)]
+        coordinated = [pieces for pieces in known_colors if all(harmony(a, b) >= 0.65 for a, b in combinations(pieces, 2))]
+        compatible_ids = {item['id'] for pieces in coordinated for item in pieces if item['id'] != required_id}
+        stats = {'candidate_count': len(candidates), 'coordinated_count': len(coordinated),
+                 'unknown_color_count': len(candidates) - len(known_colors),
+                 'compatible_item_ids': sorted(compatible_ids),
+                 'score': round(100 * len(coordinated) / len(candidates)) if candidates else 0}
+
     selected = []
     while candidates and len(selected) < limit:
         # Prefer high scores while reducing repeated pairings in the same result page.
@@ -171,11 +184,14 @@ def rank_outfits(items, profile, style=None, occasion=None, limit=6, exclude=(),
         _, pieces = candidates.pop(signature)
         selected.append((signature, pieces, {item['id'] for item in pieces}))
 
-    return {
+    result = {
         'results': [describe(signature, pieces, profile, style, occasion, learned, exact) for signature, pieces, _ in selected],
         'has_more': bool(candidates),
         'message': ('No compatible owned pieces form a complete look with this wishlist item. Try changing the filters or adding clothing.' if required_id else 'No more combinations match these filters.') if not selected else None,
     }
+    if stats is not None:
+        result['shopping_stats'] = stats
+    return result
 
 
 def describe(signature, pieces, profile, style, occasion, learned=None, exact=None):

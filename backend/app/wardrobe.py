@@ -64,7 +64,7 @@ def process_item(item_id: UUID, authorization: str | None = Header(default=None)
                 upload.raise_for_status()
             patch_item(client, item_id, {'category': result['category']}, {**own_job, 'category': 'eq.Uncategorized'})
             patch_item(client, item_id, {'color': result['color'], 'swatch': result['swatch']}, {**own_job, 'color': 'eq.'})
-            completed = patch_item(client, item_id, {'image_status': 'ready', 'processing_token': None, 'processing_error': result['warning']}, own_job)
+            completed = patch_item(client, item_id, {'image_status': 'ready', 'processing_token': None, 'processing_error': result['warning'], 'image_fingerprint': result['fingerprint']}, own_job)
             if not completed:
                 raise HTTPException(409, 'The item changed while processing.')
             return completed[0]
